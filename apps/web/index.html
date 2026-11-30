@@ -2479,6 +2479,7 @@
           targetAngle: 0
         },
         selectedObjectId: null,
+        hoveredObjectId: null,
         placementObjectType: null,
         objectDrag: null,
         objectEditMode: true
@@ -5799,8 +5800,11 @@
               ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(axis.x - p.x, axis.y - p.y); ctx.stroke();
             }
             ctx.drawImage(entry.image, Math.round(-width / 2), Math.round(-height), width, height);
-            if (objectId && state.selectedObjectId === objectId) {
-              ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.strokeRect(-width / 2 - 3, -height - 3, width + 6, height + 6);
+            if (objectId && (state.selectedObjectId === objectId || state.hoveredObjectId === objectId)) {
+              const picked = state.selectedObjectId === objectId;
+              ctx.strokeStyle = picked ? '#fbbf24' : '#38bdf8'; ctx.lineWidth = picked ? 3 : 2;
+              ctx.strokeRect(-width / 2 - 3, -height - 3, width + 6, height + 6);
+              if (!picked) { ctx.fillStyle = 'rgba(56,189,248,.10)'; ctx.fill(); }
             }
             ctx.restore();
           }, null, bias);
@@ -6247,6 +6251,7 @@
       els.btnObjectEditMode?.addEventListener('click', toggleObjectEditMode);
       function selectFloorObject(obj) {
         state.selectedObjectId = obj?.id || null;
+        state.hoveredObjectId = obj?.id || null;
         updateTelemetryAndHud();
         renderObjectInventory();
       }
@@ -6257,6 +6262,15 @@
         selectFloorObject(obj);
         showToast(`${OBJECT_CATALOG.find((x) => x.type === obj.type)?.label || 'Object'} selected — drag to move, press R to rotate.`);
         e.preventDefault();
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (state.objectDrag) return;
+        if (!state.objectEditMode || state.selectedObjectId) return;
+        const next = hitFloorObject(e)?.id || null;
+        if (state.hoveredObjectId !== next) state.hoveredObjectId = next;
+      });
+      canvas.addEventListener('pointerleave', () => {
+        if (!state.selectedObjectId) state.hoveredObjectId = null;
       });
       canvas.addEventListener('pointerdown', (e) => {
         if (!state.objectEditMode || state.placementObjectType) return;
@@ -6315,9 +6329,21 @@
 
         if (state.objectEditMode) {
           const object = hitFloorObject(e);
+          // Once picked, lock selection until the same object is clicked again.
+          // Hover previews are disabled while locked so another object cannot
+          // steal focus accidentally.
+          if (state.selectedObjectId) {
+            if (object?.id === state.selectedObjectId) {
+              selectFloorObject(null);
+              state.hoveredObjectId = null;
+              showToast('Object released. Hover another object to preview it.');
+            }
+            return;
+          }
           if (object) {
             selectFloorObject(object);
-            showToast(`${OBJECT_CATALOG.find((x) => x.type === object.type)?.label || 'Object'} selected. Drag to move or press R to rotate.`);
+            state.hoveredObjectId = object.id;
+            showToast(`${OBJECT_CATALOG.find((x) => x.type === object.type)?.label || 'Object'} picked. Click it again to release.`);
           }
           return;
         }
