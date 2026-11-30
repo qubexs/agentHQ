@@ -6211,13 +6211,31 @@
         const sy = (e.clientY - rect.top) * (WORLD_H / rect.height);
         return state.camera.iso ? PA.unproject(sx, sy) : { x: sx, y: sy };
       }
+      function canvasScreenPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (e.clientX - rect.left) * (WORLD_W / rect.width),
+          y: (e.clientY - rect.top) * (WORLD_H / rect.height)
+        };
+      }
       function hitFloorObject(e) {
-        const p = canvasWorldPoint(e);
-        // Test nearest object first and use a generous floor-footprint hit area.
-        // This makes small props selectable without accidentally sending an agent.
-        return getObjectLayout(currentFloorId).slice().reverse().find((obj) => {
-          const w = Math.max(34, (obj.width || 60) * 0.72), h = Math.max(30, (obj.height || 60) * 0.72);
-          return Math.abs(p.x - obj.x) <= w && Math.abs(p.y - obj.y) <= h;
+        const screen = canvasScreenPoint(e);
+        const layout = getObjectLayout(currentFloorId);
+        // Hit the visible projected sprite, not an axis-aligned world rectangle.
+        // This is much easier to use in ISO mode, especially for tiny props.
+        return layout.slice().reverse().find((obj) => {
+          const anchor = isoPoint(obj.x, obj.y, 0);
+          const width = Math.max(42, obj.width || 60) * 0.72;
+          const height = Math.max(48, obj.height || 60) * 0.92;
+          const left = anchor.x - width;
+          const right = anchor.x + width;
+          const top = anchor.y - height;
+          const bottom = anchor.y + 18;
+          return screen.x >= left && screen.x <= right && screen.y >= top && screen.y <= bottom;
+        }) || layout.slice().reverse().find((obj) => {
+          const p = canvasWorldPoint(e);
+          const radius = Math.max(34, (obj.width || 60) * 0.8);
+          return Math.hypot(p.x - obj.x, p.y - obj.y) <= radius;
         });
       }
       function toggleObjectEditMode() {
@@ -6244,6 +6262,7 @@
         if (!state.objectEditMode || state.placementObjectType) return;
         const obj = hitFloorObject(e);
         if (!obj) return;
+        e.preventDefault();
         const p = canvasWorldPoint(e);
         state.objectDrag = { obj, dx: obj.x - p.x, dy: obj.y - p.y };
         selectFloorObject(obj);
@@ -6278,6 +6297,7 @@
 
       // Canvas Click Handler
       canvas.addEventListener('click', (e) => {
+        if (state.objectEditMode && !state.placementObjectType) return;
         const rect = canvas.getBoundingClientRect();
         let cx = (e.clientX - rect.left) * (WORLD_W / rect.width);
         let cy = (e.clientY - rect.top) * (WORLD_H / rect.height);
