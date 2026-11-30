@@ -1450,6 +1450,10 @@
           <div id="objectInventory" class="object-inventory"></div>
           <div class="object-tools-help">Double-click an object to select · drag to move · R to rotate · Store to inventory</div>
           <button id="btnStoreObject" class="btn btn-sm btn-rose-soft" disabled>▣ Store Selected</button>
+          <div style="display:flex;gap:5px;margin-top:5px;">
+            <button id="btnClearDefaultRoom" class="btn btn-sm btn-rose-soft" type="button">Clear Defaults</button>
+            <button id="btnRestoreDefaultRoom" class="btn btn-sm" type="button">Restore Defaults</button>
+          </div>
         </div>
 
         <!-- Selected Agent HUD -->
@@ -2625,6 +2629,8 @@
         objectInventory: document.getElementById('objectInventory'),
         objectFloorLabel: document.getElementById('objectFloorLabel'),
         btnStoreObject: document.getElementById('btnStoreObject'),
+        btnClearDefaultRoom: document.getElementById('btnClearDefaultRoom'),
+        btnRestoreDefaultRoom: document.getElementById('btnRestoreDefaultRoom'),
         btnObjectEditMode: document.getElementById('btnObjectEditMode')
       };
 
@@ -5583,10 +5589,15 @@
         const items = [];
         const add = (cx, cy, draw, shadow, bias = 0) => items.push({ key: PA.depth(cx, cy) + bias, draw, shadow });
         const mood = LIGHTING_MODES[state.lightingIdx];
+        const defaultLayoutKey = `agenthq_default_room_${currentFloorId}`;
+        const defaultRoomCleared = localStorage.getItem(defaultLayoutKey) === 'cleared';
         const box = (x, y, w, d, h, col, o, bias) => {
           add(x + w / 2, y + d / 2, () => PA.box(x, y, w, d, h, col, o), (o && o.z) ? null : [x, y, w, d, h], bias || 0);
         };
 
+        // Default furniture can be cleared while walls/floor/structure remain.
+        // The existing renderer stays intact; this gate makes cleanup reversible.
+        if (!defaultRoomCleared) {
         // Reception desk (segmented so agents sort correctly against it)
         for (let sx = 62; sx < 248; sx += 62) {
           box(sx, 420, Math.min(62, 248 - sx), 54, 40, { top: '#b45309', side: '#7c2d12' }, {
@@ -5744,7 +5755,8 @@
             ctx.restore();
           }, null, -200);
         });
-        // Glass partitions
+        }
+        // Glass partitions remain as room structure after clearing furniture.
         const glassSeg = (x0, y0, x1, y1) => {
           add((x0 + x1) / 2, (y0 + y1) / 2, () => {
             const A = isoPoint(x0, y0, 62), B = isoPoint(x1, y1, 62), B0 = isoPoint(x1, y1, 0), A0 = isoPoint(x0, y0, 0);
@@ -6306,6 +6318,15 @@
         inventory.push({ type: obj.type, width: obj.width, height: obj.height });
         localStorage.setItem('agenthq_object_inventory', JSON.stringify(inventory));
         state.selectedObjectId = null; saveObjectLayout(); renderObjectInventory(); showToast('Object stored in inventory.');
+      });
+      els.btnClearDefaultRoom?.addEventListener('click', () => {
+        localStorage.setItem(`agenthq_default_room_${currentFloorId}`, 'cleared');
+        state.selectedObjectId = null;
+        showToast('Default furniture cleared. Walls and floor remain.');
+      });
+      els.btnRestoreDefaultRoom?.addEventListener('click', () => {
+        localStorage.removeItem(`agenthq_default_room_${currentFloorId}`);
+        showToast('Default furniture restored.');
       });
       renderObjectInventory();
 
