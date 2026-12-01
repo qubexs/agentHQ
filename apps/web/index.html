@@ -2082,7 +2082,8 @@
         { id:'default-server-racks', label:'Server Racks', group:'server', type:'tower', x:860, y:370, width:360, height:150 },
         { id:'default-war-table', label:'Conference Table', group:'war', type:'desk', x:1250, y:420, width:230, height:100 },
         { id:'default-plants', label:'Office Plants', group:'plants', type:'plant', x:500, y:300, width:900, height:520 },
-        { id:'default-workstations', label:'Workstations', group:'desks', type:'desk', x:650, y:430, width:760, height:250 }
+        { id:'default-workstations', label:'Workstations', group:'desks', type:'desk', x:650, y:430, width:760, height:250 },
+        { id:'default-glass-walls', label:'Glass Walls', group:'structure', type:'cabinet', x:695, y:398, width:800, height:604 }
       ];
       function defaultObjectState() {
         try { return JSON.parse(localStorage.getItem(`agenthq_default_objects_${currentFloorId}`) || '{}'); } catch (e) { return {}; }
@@ -5783,8 +5784,10 @@
           }, null, -200);
         });
         }
-        // Glass partitions remain as room structure after clearing furniture.
+        // Glass partitions are selectable as one editable structure group.
+        const glassHidden = defaultObjectState()['default-glass-walls']?.hidden;
         const glassSeg = (x0, y0, x1, y1) => {
+          if (glassHidden) return;
           add((x0 + x1) / 2, (y0 + y1) / 2, () => {
             const A = isoPoint(x0, y0, 62), B = isoPoint(x1, y1, 62), B0 = isoPoint(x1, y1, 0), A0 = isoPoint(x0, y0, 0);
             PA.poly([A, B, B0, A0], 'rgba(147,197,253,0.13)');
