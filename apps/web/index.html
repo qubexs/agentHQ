@@ -5402,6 +5402,7 @@
       };
       PA.drawFloor = (now) => {
         const c = ctx, W = WORLD_W, H = WORLD_H;
+        const floorPatternCleared = localStorage.getItem(`agenthq_floor_pattern_${currentFloorId}`) === 'cleared';
         // Neutral concrete slab is the default floor. Furniture and rugs are
         // separate layers, so clearing the room leaves a clean cement shell.
         PA.box(0, 0, W, H, 18, '#4b5055', { z: -18, noTop: true });
