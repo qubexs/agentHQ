@@ -1453,6 +1453,7 @@
           <div style="display:flex;gap:5px;margin-top:5px;">
             <button id="btnClearDefaultRoom" class="btn btn-sm btn-rose-soft" type="button">Clear Defaults</button>
             <button id="btnRestoreDefaultRoom" class="btn btn-sm" type="button">Restore Defaults</button>
+            <button id="btnConvertDefaultsGLB" class="btn btn-sm btn-cyan-soft" type="button">Convert Defaults → GLB</button>
           </div>
         </div>
 
@@ -2631,6 +2632,7 @@
         btnStoreObject: document.getElementById('btnStoreObject'),
         btnClearDefaultRoom: document.getElementById('btnClearDefaultRoom'),
         btnRestoreDefaultRoom: document.getElementById('btnRestoreDefaultRoom'),
+        btnConvertDefaultsGLB: document.getElementById('btnConvertDefaultsGLB'),
         btnObjectEditMode: document.getElementById('btnObjectEditMode')
       };
 
@@ -6327,6 +6329,27 @@
       els.btnRestoreDefaultRoom?.addEventListener('click', () => {
         localStorage.removeItem(`agenthq_default_room_${currentFloorId}`);
         showToast('Default furniture restored.');
+      });
+      els.btnConvertDefaultsGLB?.addEventListener('click', () => {
+        const layout = getObjectLayout(currentFloorId);
+        if (layout.some((obj) => obj.source === 'default-converted-glb')) {
+          showToast('This floor already has converted GLB defaults.');
+          return;
+        }
+        const specs = [
+          ['desk', 150, 420], ['chair', 150, 475], ['monitor', 150, 400],
+          ['plant', 250, 100], ['cooler', 584, 580], ['tower', 760, 410],
+          ['cabinet', 680, 180], ['lamp', 470, 355], ['mug', 470, 355]
+        ];
+        const converted = specs.map(([type, x, y], index) => {
+          const meta = OBJECT_CATALOG.find((item) => item.type === type);
+          return meta ? { id:`${currentFloorId}-converted-${type}-${index}`, type, x, y, rotation:0, width:meta.width, height:meta.height, source:'default-converted-glb', model:meta.model } : null;
+        }).filter(Boolean);
+        layout.push(...converted);
+        // Hide the procedural furniture while preserving the room shell.
+        localStorage.setItem(`agenthq_default_room_${currentFloorId}`, 'cleared');
+        saveObjectLayout(); renderObjectInventory();
+        showToast(`Converted ${converted.length} default objects to GLB assets.`);
       });
       renderObjectInventory();
 
