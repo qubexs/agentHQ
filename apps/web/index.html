@@ -5402,14 +5402,11 @@
       };
       PA.drawFloor = (now) => {
         const c = ctx, W = WORLD_W, H = WORLD_H;
-        // slab edge
-        PA.box(0, 0, W, H, 18, '#17110e', { z: -18, noTop: true });
-        // oak planks (long strips along x, staggered butt seams)
-        const tones = ['#4a3427', '#42301f'.replace('1f', '24'), '#3b2a20', '#46321f'];
-        if (!floorPatternCleared) for (let r = 0, y = 0; y < H; r++, y += 24) {
-          PA.floorQuad(0, y, W, 24, tones[r % 4]);
-        }
-        if (floorPatternCleared) PA.floorQuad(0, 0, W, H, '#29231f', 0.3);
+        // Neutral concrete slab is the default floor. Furniture and rugs are
+        // separate layers, so clearing the room leaves a clean cement shell.
+        PA.box(0, 0, W, H, 18, '#4b5055', { z: -18, noTop: true });
+        PA.floorQuad(0, 0, W, H, '#8b9298', 0.3);
+        if (!floorPatternCleared) PA.floorQuad(0, 0, W, H, '#8b9298', 0.3);
         if (floorPatternCleared) { c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,0)'; }
         c.lineWidth = 1;
         c.beginPath();
@@ -5543,20 +5540,16 @@
           const WH = PA.WALL_H;
           const q = PA.wallQuad(w, 0, L, 0, WH);
           const g = c.createLinearGradient(0, q[0].y, 0, q[3].y);
-          g.addColorStop(0, PA.mul('#2a3652', fi.bright * 1.1)); g.addColorStop(1, PA.mul('#1a2236', fi.bright * 0.9));
+          g.addColorStop(0, PA.mul('#aeb4b8', fi.bright * 1.1)); g.addColorStop(1, PA.mul('#747b80', fi.bright * 0.9));
           PA.poly(q, g);
-          // brick courses
+          // subtle concrete block seams
           c.save(); PA.poly(q, null); c.clip();
-          c.strokeStyle = 'rgba(0,0,0,0.20)'; c.lineWidth = 1; c.beginPath();
-          for (let z = 38; z < WH; z += 9) {
+          c.strokeStyle = 'rgba(40,45,48,0.20)'; c.lineWidth = 1; c.beginPath();
+          for (let z = 42; z < WH; z += 34) {
             const a = PA.wallQuad(w, 0, 1, z, z)[0], b = PA.wallQuad(w, L, L + 1, z, z)[0];
             c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
           }
           c.stroke(); c.restore();
-          // wainscot panelling
-          PA.poly(PA.wallQuad(w, 0, L, 0, 34), PA.mul('#5b3d2a', fi.bright));
-          PA.poly(PA.wallQuad(w, 0, L, 32, 36), PA.mul('#8a5a3a', fi.bright * 1.1));
-          for (let s = 20; s < L; s += 70) PA.poly(PA.wallQuad(w, s, s + 54, 6, 28), 'rgba(0,0,0,0.18)');
           // crown + cap
           PA.poly(PA.wallQuad(w, 0, L, WH - 5, WH), PA.mul('#3a4766', fi.bright * 1.15));
           PA.poly(PA.wallQuad(w, 0, L, WH, WH + 3), PA.mul('#0e1424', fi.bright));
