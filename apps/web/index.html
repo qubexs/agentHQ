@@ -2073,6 +2073,31 @@
         { type:'clock', label:'Wall Clock', model:'asset/objects/Wall_Clock/Wall_Clock_Outline.glb', file:'Tiles/Electronics/office_electronics_clock_wall_01.png', width:32, height:32 },
         { type:'cooler', label:'Water Cooler', model:'asset/objects/Water_Cooler/Water_Cooler_Outline.glb', file:'Tiles/Decor/office_decor_refrigerator_compact_01.png', width:42, height:70 }
       ];
+      const DEFAULT_EDITABLE_OBJECTS = [
+        { id:'default-reception', label:'Reception Desk', group:'reception', type:'desk', x:155, y:447, width:190, height:70 },
+        { id:'default-sofa', label:'Lounge Sofa', group:'lounge', type:'chair', x:175, y:600, width:190, height:75 },
+        { id:'default-coffee-table', label:'Coffee Table', group:'lounge', type:'desk', x:365, y:607, width:92, height:48 },
+        { id:'default-arcade', label:'Arcade Cabinet', group:'lounge', type:'tower', x:503, y:594, width:60, height:110 },
+        { id:'default-kitchen', label:'Kitchenette', group:'kitchen', type:'cabinet', x:125, y:90, width:220, height:110 },
+        { id:'default-server-racks', label:'Server Racks', group:'server', type:'tower', x:860, y:370, width:360, height:150 },
+        { id:'default-war-table', label:'Conference Table', group:'war', type:'desk', x:1250, y:420, width:230, height:100 },
+        { id:'default-plants', label:'Office Plants', group:'plants', type:'plant', x:500, y:300, width:900, height:520 },
+        { id:'default-workstations', label:'Workstations', group:'desks', type:'desk', x:650, y:430, width:760, height:250 }
+      ];
+      function defaultObjectState() {
+        try { return JSON.parse(localStorage.getItem(`agenthq_default_objects_${currentFloorId}`) || '{}'); } catch (e) { return {}; }
+      }
+      function saveDefaultObjectState(value) { localStorage.setItem(`agenthq_default_objects_${currentFloorId}`, JSON.stringify(value)); }
+      function getDefaultObject(id) {
+        const base = DEFAULT_EDITABLE_OBJECTS.find((obj) => obj.id === id); if (!base) return null;
+        const stateValue = defaultObjectState()[id] || {};
+        return { ...base, ...stateValue };
+      }
+      function activeDefaultObjects() {
+        const hidden = defaultObjectState();
+        return DEFAULT_EDITABLE_OBJECTS.map((obj) => ({ ...obj, ...(hidden[obj.id] || {}) })).filter((obj) => !obj.hidden);
+      }
+
       const DEFAULT_OBJECT_LAYOUTS = {
         floor0: [
           {id:'f0-reception', type:'desk', x:150, y:420, rotation:0, width:118, height:78},
@@ -5773,6 +5798,18 @@
         for (let y = 96; y < 430; y += 56) { glassSeg(300, y, 300, Math.min(430, y + 56)); glassSeg(1090, y, 1090, Math.min(430, y + 56)); }
         for (let y = 520; y < 700; y += 60) { glassSeg(300, y, 300, Math.min(700, y + 60)); glassSeg(1090, y, 1090, Math.min(700, y + 60)); }
 
+        // Editable default objects get a selectable projected footprint. Their
+        // original procedural art remains visible until hidden or stored.
+        if (!defaultRoomCleared) activeDefaultObjects().forEach((obj) => add(obj.x, obj.y, () => {
+          if (state.selectedObjectId !== obj.id && state.hoveredObjectId !== obj.id) return;
+          const p = isoPoint(obj.x, obj.y, 0.8), w = Math.max(30, obj.width * 0.45), d = Math.max(18, obj.height * 0.16);
+          const q = [isoPoint(obj.x - w, obj.y - d, 1), isoPoint(obj.x + w, obj.y - d, 1), isoPoint(obj.x + w, obj.y + d, 1), isoPoint(obj.x - w, obj.y + d, 1)];
+          ctx.beginPath(); q.forEach((v, i) => i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)); ctx.closePath();
+          ctx.fillStyle = state.selectedObjectId === obj.id ? 'rgba(251,191,36,.22)' : 'rgba(56,189,248,.14)'; ctx.fill();
+          ctx.strokeStyle = state.selectedObjectId === obj.id ? '#fbbf24' : '#38bdf8'; ctx.lineWidth = state.selectedObjectId === obj.id ? 3 : 2; ctx.stroke();
+          ctx.fillStyle = state.selectedObjectId === obj.id ? '#fde68a' : '#bae6fd'; ctx.font = 'bold 10px var(--font-mono)'; ctx.textAlign = 'center'; ctx.fillText(obj.label, p.x, p.y - 8);
+        }, null, 500));
+
         // User-editable floor layout. Objects are anchored at their floor base,
         // sorted with the rest of the scene, and can be moved/rotated/stored.
         const layout = getObjectLayout(currentFloorId);
@@ -6254,7 +6291,17 @@
           const p = canvasWorldPoint(e);
           const radius = Math.max(34, (obj.width || 60) * 0.8);
           return Math.hypot(p.x - obj.x, p.y - obj.y) <= radius;
+        }) || activeDefaultObjects().slice().reverse().find((obj) => {
+          const anchor = isoPoint(obj.x, obj.y, 0);
+          const width = Math.max(48, obj.width * 0.55), height = Math.max(42, obj.height * 0.55);
+          return screen.x >= anchor.x - width && screen.x <= anchor.x + width && screen.y >= anchor.y - height && screen.y <= anchor.y + 24;
         });
+      }
+      function isEditableDefaultObject(obj) { return !!obj && obj.id?.startsWith('default-'); }
+      function persistDefaultObject(obj, patch) {
+        const saved = defaultObjectState();
+        saved[obj.id] = { ...(saved[obj.id] || {}), ...patch };
+        saveDefaultObjectState(saved);
       }
       function toggleObjectEditMode() {
         state.objectEditMode = !state.objectEditMode;
@@ -6301,6 +6348,7 @@
         const p = canvasWorldPoint(e), obj = state.objectDrag.obj;
         obj.x = Math.max(18, Math.min(WORLD_W - 18, Math.round(p.x + state.objectDrag.dx)));
         obj.y = Math.max(100, Math.min(WORLD_H - 20, Math.round(p.y + state.objectDrag.dy)));
+        if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { x:obj.x, y:obj.y });
       });
       canvas.addEventListener('pointerup', () => {
         if (!state.objectDrag) return;
@@ -6308,18 +6356,26 @@
       });
       window.addEventListener('keydown', (e) => {
         if (e.key.toLowerCase() !== 'r' || !state.selectedObjectId) return;
-        const obj = getObjectLayout(currentFloorId).find((item) => item.id === state.selectedObjectId);
+        const obj = getObjectLayout(currentFloorId).find((item) => item.id === state.selectedObjectId) || getDefaultObject(state.selectedObjectId);
         if (!obj) return;
         obj.rotation = ((obj.rotation || 0) + 1) % 4;
-        saveObjectLayout(); showToast('Object rotated 90°');
+        if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { rotation:obj.rotation }); else saveObjectLayout();
+        showToast('Object rotated 90°');
       });
       els.btnStoreObject?.addEventListener('click', () => {
         const layout = getObjectLayout(currentFloorId), index = layout.findIndex((obj) => obj.id === state.selectedObjectId);
-        if (index < 0) return;
-        const [obj] = layout.splice(index, 1), inventory = JSON.parse(localStorage.getItem('agenthq_object_inventory') || '[]');
-        inventory.push({ type: obj.type, width: obj.width, height: obj.height });
-        localStorage.setItem('agenthq_object_inventory', JSON.stringify(inventory));
-        state.selectedObjectId = null; saveObjectLayout(); renderObjectInventory(); showToast('Object stored in inventory.');
+        if (index >= 0) {
+          const [obj] = layout.splice(index, 1), inventory = JSON.parse(localStorage.getItem('agenthq_object_inventory') || '[]');
+          inventory.push({ type: obj.type, width: obj.width, height: obj.height });
+          localStorage.setItem('agenthq_object_inventory', JSON.stringify(inventory));
+          state.selectedObjectId = null; saveObjectLayout(); renderObjectInventory(); showToast('Object stored in inventory.'); return;
+        }
+        const defaultObj = getDefaultObject(state.selectedObjectId);
+        if (defaultObj) {
+          persistDefaultObject(defaultObj, { hidden:true });
+          state.selectedObjectId = null; state.hoveredObjectId = null; renderObjectInventory();
+          showToast(`${defaultObj.label} removed from the room.`);
+        }
       });
       els.btnClearDefaultRoom?.addEventListener('click', () => {
         localStorage.setItem(`agenthq_default_room_${currentFloorId}`, 'cleared');
@@ -6328,6 +6384,7 @@
       });
       els.btnRestoreDefaultRoom?.addEventListener('click', () => {
         localStorage.removeItem(`agenthq_default_room_${currentFloorId}`);
+        localStorage.removeItem(`agenthq_default_objects_${currentFloorId}`);
         showToast('Default furniture restored.');
       });
       els.btnConvertDefaultsGLB?.addEventListener('click', () => {
