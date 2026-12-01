@@ -6260,7 +6260,7 @@
           showToast(`Selected ${OBJECT_CATALOG.find((x) => x.type === state.placementObjectType)?.label || 'object'} — click the floor to place it.`);
           canvas.style.cursor = 'crosshair';
         }));
-        const selected = getObjectLayout(currentFloorId).find((obj) => obj.id === state.selectedObjectId);
+        const selected = getObjectLayout(currentFloorId).find((obj) => obj.id === state.selectedObjectId) || getDefaultObject(state.selectedObjectId);
         if (els.btnStoreObject) els.btnStoreObject.disabled = !selected;
       }
       function canvasWorldPoint(e) {
@@ -6276,8 +6276,30 @@
           y: (e.clientY - rect.top) * (WORLD_H / rect.height)
         };
       }
+      function hitDefaultObject(e) {
+        const screen = canvasScreenPoint(e);
+        const defaults = activeDefaultObjects().slice().reverse();
+        return defaults.find((obj) => {
+          if (obj.id === 'default-glass-walls') {
+            const segments = [];
+            for (let y = 96; y < 430; y += 56) segments.push([300, y, 300, Math.min(430, y + 56)], [1090, y, 1090, Math.min(430, y + 56)]);
+            for (let y = 520; y < 700; y += 60) segments.push([300, y, 300, Math.min(700, y + 60)], [1090, y, 1090, Math.min(700, y + 60)]);
+            return segments.some(([x0, y0, x1, y1]) => {
+              const a = isoPoint(x0, y0, 31), b = isoPoint(x1, y1, 31);
+              const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+              const t = Math.max(0, Math.min(1, ((screen.x - a.x) * dx + (screen.y - a.y) * dy) / (len * len)));
+              return Math.hypot(screen.x - (a.x + t * dx), screen.y - (a.y + t * dy)) < 18;
+            });
+          }
+          const anchor = isoPoint(obj.x, obj.y, 0);
+          const width = Math.max(55, obj.width * 0.55), height = Math.max(50, obj.height * 0.55);
+          return screen.x >= anchor.x - width && screen.x <= anchor.x + width && screen.y >= anchor.y - height && screen.y <= anchor.y + 28;
+        });
+      }
       function hitFloorObject(e) {
         const screen = canvasScreenPoint(e);
+        const defaultHit = hitDefaultObject(e);
+        if (defaultHit) return defaultHit;
         const layout = getObjectLayout(currentFloorId);
         // Hit the visible projected sprite, not an axis-aligned world rectangle.
         // This is much easier to use in ISO mode, especially for tiny props.
@@ -6298,7 +6320,7 @@
           const anchor = isoPoint(obj.x, obj.y, 0);
           const width = Math.max(48, obj.width * 0.55), height = Math.max(42, obj.height * 0.55);
           return screen.x >= anchor.x - width && screen.x <= anchor.x + width && screen.y >= anchor.y - height && screen.y <= anchor.y + 24;
-        });
+        }) || activeDefaultObjects().find((obj) => obj.id === 'default-glass-walls');
       }
       function isEditableDefaultObject(obj) { return !!obj && obj.id?.startsWith('default-'); }
       function persistDefaultObject(obj, patch) {
