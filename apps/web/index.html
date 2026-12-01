@@ -1451,7 +1451,7 @@
           <div class="object-tools-help">Double-click an object to select · drag to move · R to rotate · Store to inventory</div>
           <button id="btnStoreObject" class="btn btn-sm btn-rose-soft" disabled>▣ Store Selected</button>
           <div style="display:flex;gap:5px;margin-top:5px;">
-            <button id="btnClearDefaultRoom" class="btn btn-sm btn-rose-soft" type="button">Clear Defaults</button>
+            <button id="btnClearDefaultRoom" class="btn btn-sm btn-rose-soft" type="button">Clear Entire Room</button>
             <button id="btnRestoreDefaultRoom" class="btn btn-sm" type="button">Restore Defaults</button>
             <button id="btnConvertDefaultsGLB" class="btn btn-sm btn-cyan-soft" type="button">Convert Defaults → GLB</button>
           </div>
@@ -5406,9 +5406,11 @@
         PA.box(0, 0, W, H, 18, '#17110e', { z: -18, noTop: true });
         // oak planks (long strips along x, staggered butt seams)
         const tones = ['#4a3427', '#42301f'.replace('1f', '24'), '#3b2a20', '#46321f'];
-        for (let r = 0, y = 0; y < H; r++, y += 24) {
+        if (!floorPatternCleared) for (let r = 0, y = 0; y < H; r++, y += 24) {
           PA.floorQuad(0, y, W, 24, tones[r % 4]);
         }
+        if (floorPatternCleared) PA.floorQuad(0, 0, W, H, '#29231f', 0.3);
+        if (floorPatternCleared) { c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,0)'; }
         c.lineWidth = 1;
         c.beginPath();
         for (let r = 0, y = 0; y <= H; r++, y += 24) {
@@ -5432,30 +5434,34 @@
         c.strokeStyle = 'rgba(255,225,180,0.045)'; c.stroke();
 
         // Server room anti-static tiles
-        PA.floorQuad(704, 298, 386, 134, '#0d1424', 0.6);
+        if (!floorPatternCleared) PA.floorQuad(704, 298, 386, 134, '#0d1424', 0.6);
         c.beginPath();
         for (let x = 704; x <= 1090; x += 22) { const a = isoPoint(x, 298, 0.7), b = isoPoint(x, 432, 0.7); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
         for (let y = 298; y <= 432; y += 22) { const a = isoPoint(704, y, 0.7), b = isoPoint(1090, y, 0.7); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
         c.strokeStyle = 'rgba(100,116,139,0.28)'; c.stroke();
         // Kitchenette checker tile
-        for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
+        if (!floorPatternCleared) for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) {
           PA.floorQuad(50 + i * 25, 150 + j * 22, 25, 22, (i + j) % 2 ? '#cbd5e1' : '#1f2937', 0.6);
         }
         // War-room rug (navy with amber border)
-        PA.floorQuad(332, 131, 234, 102, '#7c3a0b', 0.7);
-        PA.floorQuad(338, 137, 222, 90, '#1b2a4a', 0.8);
-        PA.floorQuad(346, 145, 206, 74, '#223559', 0.9);
+        if (!floorPatternCleared) PA.floorQuad(332, 131, 234, 102, '#7c3a0b', 0.7);
+        if (!floorPatternCleared) {
+          PA.floorQuad(338, 137, 222, 90, '#1b2a4a', 0.8);
+          PA.floorQuad(346, 145, 206, 74, '#223559', 0.9);
+        }
         c.beginPath();
         for (let i = 0; i <= 10; i++) { const a = isoPoint(346 + i * 20.6, 145, 1), b = isoPoint(346 + i * 20.6, 219, 1); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
         c.strokeStyle = 'rgba(251,191,36,0.12)'; c.stroke();
         // Lounge rug
-        PA.floorQuad(60, 548, 270, 128, '#3b1111', 0.7);
-        PA.floorQuad(68, 556, 254, 112, '#561a1a', 0.8);
-        // Conference carpet
-        PA.floorQuad(1120, 330, 262, 170, '#171f33', 0.7);
-        PA.floorQuad(1126, 336, 250, 158, '#1d2740', 0.8);
+        if (!floorPatternCleared) {
+          PA.floorQuad(60, 548, 270, 128, '#3b1111', 0.7);
+          PA.floorQuad(68, 556, 254, 112, '#561a1a', 0.8);
+          // Conference carpet
+          PA.floorQuad(1120, 330, 262, 170, '#171f33', 0.7);
+          PA.floorQuad(1126, 336, 250, 158, '#1d2740', 0.8);
+        }
         // Entrance mat
-        for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) PA.floorQuad(640 + i * 20, 668 + j * 20, 20, 20, (i + j) % 2 ? '#e2e8f0' : '#334155', 0.7);
+        if (!floorPatternCleared) for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) PA.floorQuad(640 + i * 20, 668 + j * 20, 20, 20, (i + j) % 2 ? '#e2e8f0' : '#334155', 0.7);
         // Ceiling-light pools
         const mood = LIGHTING_MODES[state.lightingIdx];
         [[150, 300, 150], [620, 280, 190], [895, 360, 150], [1240, 300, 150], [620, 560, 190], [180, 600, 150]].forEach(([lx, ly, r], i) => {
@@ -5619,6 +5625,7 @@
         const mood = LIGHTING_MODES[state.lightingIdx];
         const defaultLayoutKey = `agenthq_default_room_${currentFloorId}`;
         const defaultRoomCleared = localStorage.getItem(defaultLayoutKey) === 'cleared';
+        const floorPatternCleared = localStorage.getItem(`agenthq_floor_pattern_${currentFloorId}`) === 'cleared';
         const box = (x, y, w, d, h, col, o, bias) => {
           add(x + w / 2, y + d / 2, () => PA.box(x, y, w, d, h, col, o), (o && o.z) ? null : [x, y, w, d, h], bias || 0);
         };
@@ -6404,13 +6411,16 @@
       });
       els.btnClearDefaultRoom?.addEventListener('click', () => {
         localStorage.setItem(`agenthq_default_room_${currentFloorId}`, 'cleared');
-        state.selectedObjectId = null;
-        showToast('Default furniture cleared. Walls and floor remain.');
+        localStorage.setItem(`agenthq_floor_pattern_${currentFloorId}`, 'cleared');
+        localStorage.removeItem(`agenthq_default_objects_${currentFloorId}`);
+        state.selectedObjectId = null; state.hoveredObjectId = null;
+        showToast('Entire room cleared: objects, rugs, tiles, and floor patterns removed.');
       });
       els.btnRestoreDefaultRoom?.addEventListener('click', () => {
         localStorage.removeItem(`agenthq_default_room_${currentFloorId}`);
+        localStorage.removeItem(`agenthq_floor_pattern_${currentFloorId}`);
         localStorage.removeItem(`agenthq_default_objects_${currentFloorId}`);
-        showToast('Default furniture restored.');
+        showToast('All room defaults and floor patterns restored.');
       });
       els.btnConvertDefaultsGLB?.addEventListener('click', () => {
         const layout = getObjectLayout(currentFloorId);
