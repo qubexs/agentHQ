@@ -5578,10 +5578,7 @@
               PA.poly(PA.fq(dq, 0.07 + b * 0.15, 0.92 - bh, 0.07 + b * 0.15 + 0.1, 0.92), b % 2 ? '#34d399' : '#38bdf8');
             }
             const dc = PA.qp(dq, 0.5, 0.5); PA.glow(c, dc.x, dc.y, 90, '#38bdf8', 0.10, 0.6);
-            // kitchenette upper cabinets
-            PA.poly(PA.wallQuad(w, 62, 204, 66, 100), PA.mul('#7b5233', fi.bright * 1.1));
-            PA.poly(PA.fq(PA.wallQuad(w, 62, 204, 66, 100), 0.04, 0.08, 0.48, 0.92), 'rgba(0,0,0,0.18)');
-            PA.poly(PA.fq(PA.wallQuad(w, 62, 204, 66, 100), 0.52, 0.08, 0.96, 0.92), 'rgba(0,0,0,0.18)');
+            // kitchenette upper cabinets (Removed)
           } else if (w.n === 'W' || w.n === 'E') {
             for (let s = 110; s + 120 < L - 40; s += 210) PA.skyWindow(w, s, s + 120, 52, 108, now, s % 5);
           } else {
