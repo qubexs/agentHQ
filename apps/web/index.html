@@ -4976,7 +4976,7 @@
         return cv;
       };
 
-      PA.seatOf = (ag) => DESKS.find((d) => Math.hypot(ag.x - d.seatX, ag.y - d.seatY) < 16) || null;
+      PA.seatOf = (ag) => false;
 
       // Chooses pose/frame from the agent's state and blits it with feet at (x, y).
       // dir: 'down' | 'up' | 'left' | 'right'.  Returns the on-screen height.
