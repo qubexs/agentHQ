@@ -1755,11 +1755,7 @@
   <div id="studio3DModal" class="modal-backdrop">
     <div class="modal-card" style="max-width:760px;">
       <div class="modal-header"><span class="modal-title">◇ GLTF / GLB 3D STUDIO</span><button id="btnClose3DStudio" class="btn btn-sm">✕</button></div>
-      <div style="display:grid;grid-template-columns:1fr 240px;gap:12px;">
-        <div style="background:#050912;border:1px solid var(--border-strong);border-radius:8px;min-height:360px;padding:8px;">
-          <model-viewer id="model3DViewer" camera-controls auto-rotate shadow-intensity="1" exposure="1" style="width:100%;height:340px;background:radial-gradient(circle,#26334d,#080c16);" alt="3D model preview"></model-viewer>
-          <div id="studio3DStatus" style="color:#94a3b8;font:10px var(--font-mono);margin-top:6px;">Load a GLB/GLTF model to preview it.</div>
-        </div>
+      <div style="display:grid;grid-template-columns:240px 1fr;gap:12px;">
         <div style="display:flex;flex-direction:column;gap:9px;">
           <label class="form-label">Model file (.glb/.gltf)<input id="model3DFile" class="form-input" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" /></label>
           <label class="form-label">Scale<input id="model3DScale" class="form-input" type="number" value="1" min="0.05" max="20" step="0.05" /></label>
@@ -1767,6 +1763,10 @@
           <label class="form-label">Floor height<input id="model3DHeight" class="form-input" type="number" value="0" step="0.01" /></label>
           <button id="btnApply3DModel" type="button" class="btn btn-primary">Apply to Office</button>
           <small style="color:#64748b;line-height:1.4;">Models use a feet/floor anchor. Apply stores the model configuration for the selected agent or object.</small>
+        </div>
+        <div style="background:#050912;border:1px solid var(--border-strong);border-radius:8px;min-height:360px;padding:8px;">
+          <model-viewer id="model3DViewer" camera-controls auto-rotate shadow-intensity="1" exposure="1" style="width:100%;height:340px;background:radial-gradient(circle,#26334d,#080c16);" alt="3D model preview"></model-viewer>
+          <div id="studio3DStatus" style="color:#94a3b8;font:10px var(--font-mono);margin-top:6px;">Load a GLB/GLTF model to preview it.</div>
         </div>
       </div>
     </div>
