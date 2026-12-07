@@ -2074,13 +2074,6 @@
         { type:'cooler', label:'Water Cooler', model:'asset/objects/Water_Cooler/Water_Cooler_Outline.glb', file:'Tiles/Decor/office_decor_refrigerator_compact_01.png', width:42, height:70 }
       ];
       const DEFAULT_EDITABLE_OBJECTS = [
-        { id:'default-reception', label:'Reception Desk', group:'reception', type:'desk', x:155, y:447, width:190, height:70 },
-        { id:'default-sofa', label:'Lounge Sofa', group:'lounge', type:'chair', x:175, y:600, width:190, height:75 },
-        { id:'default-coffee-table', label:'Coffee Table', group:'lounge', type:'desk', x:365, y:607, width:92, height:48 },
-        { id:'default-arcade', label:'Arcade Cabinet', group:'lounge', type:'tower', x:503, y:594, width:60, height:110 },
-        { id:'default-kitchen', label:'Kitchenette', group:'kitchen', type:'cabinet', x:125, y:90, width:220, height:110 },
-        { id:'default-server-racks', label:'Server Racks', group:'server', type:'tower', x:860, y:370, width:360, height:150 },
-        { id:'default-workstations', label:'Workstations', group:'desks', type:'desk', x:650, y:430, width:760, height:250 },
         { id:'default-glass-walls', label:'Glass Walls', group:'structure', type:'cabinet', x:695, y:398, width:800, height:604 }
       ];
       function defaultObjectState() {
@@ -2102,6 +2095,15 @@
         floor1: [],
         floor2: []
       };
+      // Auto-purge any stale browser localStorage layout cache on boot
+      try {
+        ['floor0', 'floor1', 'floor2'].forEach(f => {
+          const l = JSON.parse(localStorage.getItem(`agenthq_floor_objects_${f}`) || '[]');
+          if (l.length > 0 && l.every(o => o.source === 'default-converted-glb' || o.type === 'plant' || o.type === 'desk')) {
+            localStorage.setItem(`agenthq_floor_objects_${f}`, '[]');
+          }
+        });
+      } catch(e) {}
       const objectLayouts = {};
       function getObjectLayout(floorId) {
         if (!objectLayouts[floorId]) {
