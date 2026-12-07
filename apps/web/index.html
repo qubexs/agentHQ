@@ -5785,7 +5785,7 @@
         });
         }
         // Glass partitions are selectable as one editable structure group.
-        const glassHidden = defaultObjectState()['default-glass-walls']?.hidden;
+        const glassHidden = defaultObjectState()['default-glass-walls']?.hidden || defaultRoomCleared;
         const glassSeg = (x0, y0, x1, y1) => {
           if (glassHidden) return;
           add((x0 + x1) / 2, (y0 + y1) / 2, () => {
