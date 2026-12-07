@@ -6696,10 +6696,10 @@
         renderArtifacts();
       });
 
-        // Hire Agent & Edit Modal Setup
+      // Hire Agent & Edit Modal Setup
       let editingAgentId = null;
 
-      window.openHireModal = function openHireModal() {
+      function openHireModal() {
         if (state.agents.length >= 6) {
           showToast('Floor at max capacity (6/6 agents)! Dismiss an agent first.');
           sfx.blip();
