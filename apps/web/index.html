@@ -2765,7 +2765,7 @@
           state.shippedCount = stats.shipped;
           state.tokensCount = stats.tokens;
         }
-        if (floors && Array.isArray(floors.value) && floors.value.length) floorLevels = floors.value;
+        if (floors && floors.value && Array.isArray(floors.value) && floors.value.length) floorLevels = floors.value;
         renderFloorQuickSelect();
         renderArtifacts();
         updateTelemetryAndHud();
