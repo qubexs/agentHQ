@@ -5711,16 +5711,7 @@
           }, [rx, 326, 100, 46, 122]);
         });
         box(700, 288, 390, 8, 62, { top: '#334155', side: '#1e293b' });
-        // Conference table, chairs
-        for (let sx = 1148; sx < 1352; sx += 51) box(sx, 392, 51, 58, 4, { top: '#9fbbdc', side: '#6b86a8' }, { z: 28, alpha: 0.88 }, 2);
-        box(1188, 412, 22, 18, 28, '#1e293b'); box(1292, 412, 22, 18, 28, '#1e293b');
-        box(1236, 412, 26, 14, 2, '#0f172a', { z: 32 }, 14);
-        [[1170, 350, 0], [1250, 350, 0], [1330, 350, 0], [1170, 452, 1], [1250, 452, 1], [1330, 452, 1]].forEach(([cx, cy, face]) => {
-          box(cx - 14, cy - 12, 28, 26, 6, { top: '#273449', side: '#111827' }, { z: 14 });
-          box(cx - 3, cy - 2, 6, 6, 14, '#0f172a');
-          if (face === 0) box(cx - 14, cy - 14, 28, 5, 32, { top: '#374151', side: '#111827' }, { z: 14 }, -6);
-          else box(cx - 14, cy + 10, 28, 5, 32, { top: '#374151', side: '#111827' }, { z: 14 }, 6);
-        });
+        // Conference table, chairs (Removed)
         // Desks & chairs
         DESKS.forEach((desk) => {
           const { x, y } = desk;
@@ -5762,14 +5753,7 @@
           box(desk.seatX - 3, desk.seatY - 3, 6, 6, 15, '#0f172a', {}, -4);
           box(desk.seatX - 13, desk.seatY + 11, 26, 4, 17, { top: '#6b7da6', side: '#3a4a68' }, { z: 15 }, 4);
         });
-        // Plants
-        [[247, 96], [683, 96], [28, 540], [848, 520]].forEach(([px, py]) => {
-          add(px, py, () => {
-            PA.box(px - 11, py - 11, 22, 22, 22, { top: '#92400e', side: '#c2410c' });
-            const leaves = [[-6, -2, 36, 11], [7, 2, 38, 12], [0, -6, 50, 12], [-3, 5, 46, 10], [5, -4, 60, 10]];
-            leaves.forEach(([ox, oy, z, r]) => PA.sphere(px + ox, py + oy, z, r, '#22a559'));
-          }, [px - 11, py - 11, 22, 22, 50]);
-        });
+        // Plants (Removed)
         // Zone signs
         [[150, 118, 'RECEPTION & SECURITY', '#38bdf8'], [620, 118, 'CODING BULLPEN', '#34d399'], [895, 312, 'R&D SERVER ROOM', '#a78bfa'], [1240, 118, 'EXECUTIVE WAR ROOM', '#fbbf24'], [200, 640, 'LOUNGE', '#f87171']].forEach(([sx, sy, t, col]) => {
           add(sx, sy, () => {
