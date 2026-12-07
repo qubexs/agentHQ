@@ -6199,36 +6199,8 @@
         } else {
           applyCameraTransform();
           drawOfficeScene(now);
-
-        // Y-Sort chairs, desks, and agents for proper 16-bit depth overlap
-        const items = [];
-        DESKS.forEach((desk) => {
-          const occ = state.agents.find(
-            (a) => a.deskId === desk.id && Math.hypot(a.x - desk.seatX, a.y - desk.seatY) < 16
-          );
-          items.push({
-            type: 'desk',
-            y: desk.y,
-            desk,
-            occupied: Boolean(occ),
-            working: occ?.status === 'working'
-          });
-          items.push({ type: 'chair', y: desk.seatY - 2, desk });
-        });
-
-        state.agents.forEach((ag) => {
-          items.push({ type: 'agent', y: ag.y, ag });
-        });
-
-        items.sort((a, b) => a.y - b.y);
-        items.forEach((it) => {
-          if (it.type === 'desk') drawDeskAndMonitors(it.desk, it.occupied, it.working, now);
-          else if (it.type === 'chair') drawChair(it.desk);
-          else drawAgent(it.ag, it.ag.id === state.selectedAgentId, now);
-        });
-
-        drawDataPackets(now);
-        drawEmotes();
+          drawDataPackets(now);
+          drawEmotes();
         }
 
         ctx.restore();
