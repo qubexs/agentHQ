@@ -1450,6 +1450,12 @@
           <div id="objectInventory" class="object-inventory"></div>
           <div class="object-tools-help">Double-click an object to select · drag to move · R to rotate · Store to inventory</div>
           <button id="btnStoreObject" class="btn btn-sm btn-rose-soft" disabled>▣ Store Selected</button>
+          <div style="display:flex;gap:5px;margin-top:6px;align-items:center;">
+            <label style="font:10px var(--font-mono);color:#94a3b8;display:flex;align-items:center;gap:4px;flex:1;">
+              Angle: <input id="objectAngleInput" class="form-input" type="number" value="0" min="0" max="360" step="15" style="padding:2px 4px;font:10px var(--font-mono);height:24px;" />°
+            </label>
+            <button id="btnApplyObjectAngle" class="btn btn-sm btn-cyan-soft" type="button" style="height:24px;padding:0 8px;">Set Angle</button>
+          </div>
           <div style="display:flex;gap:5px;margin-top:5px;">
             <button id="btnClearDefaultRoom" class="btn btn-sm btn-rose-soft" type="button">Clear Entire Room</button>
             <button id="btnRestoreDefaultRoom" class="btn btn-sm" type="button">Restore Defaults</button>
@@ -2642,6 +2648,8 @@
         objectInventory: document.getElementById('objectInventory'),
         objectFloorLabel: document.getElementById('objectFloorLabel'),
         btnStoreObject: document.getElementById('btnStoreObject'),
+        objectAngleInput: document.getElementById('objectAngleInput'),
+        btnApplyObjectAngle: document.getElementById('btnApplyObjectAngle'),
         btnClearDefaultRoom: document.getElementById('btnClearDefaultRoom'),
         btnRestoreDefaultRoom: document.getElementById('btnRestoreDefaultRoom'),
         btnConvertDefaultsGLB: document.getElementById('btnConvertDefaultsGLB'),
@@ -5818,8 +5826,8 @@
             // rotate the whole bitmap in screen space. Its model orientation is
             // represented by the floor footprint below; the sprite stays upright
             // and its z=0 anchor remains planted on the floor.
-            const quarter = ((rotation || 0) % 4 + 4) % 4;
-            const theta = quarter * Math.PI / 2;
+            const rad = ((rotation || 0) * Math.PI) / 180;
+            const theta = rad;
             const fw = Math.max(14, width * 0.42), fd = Math.max(10, height * 0.20);
             const corners = [[-fw, -fd], [fw, -fd], [fw, fd], [-fw, fd]].map(([lx, ly]) => ({
               x: x + lx * Math.cos(theta) - ly * Math.sin(theta),
@@ -6251,6 +6259,9 @@
         }));
         const selected = getObjectLayout(currentFloorId).find((obj) => obj.id === state.selectedObjectId) || getDefaultObject(state.selectedObjectId);
         if (els.btnStoreObject) els.btnStoreObject.disabled = !selected;
+        if (els.objectAngleInput && selected) {
+          els.objectAngleInput.value = selected.rotation || 0;
+        }
       }
       function canvasWorldPoint(e) {
         const rect = canvas.getBoundingClientRect();
@@ -6378,7 +6389,16 @@
         if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { rotation:obj.rotation }); else saveObjectLayout();
         showToast('Object rotated 90°');
       });
-      els.btnStoreObject?.addEventListener('click', () => {
+      els.btnApplyObjectAngle?.addEventListener('click', () => {
+        if (!state.selectedObjectId) return;
+        const obj = getObjectLayout(currentFloorId).find((item) => item.id === state.selectedObjectId) || getDefaultObject(state.selectedObjectId);
+        if (!obj) return;
+        const deg = Number(els.objectAngleInput?.value) || 0;
+        obj.rotation = deg;
+        if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { rotation: obj.rotation }); else saveObjectLayout();
+        renderObjectInventory();
+        showToast(`Object angle set to ${deg}°`);
+      });
         const layout = getObjectLayout(currentFloorId), index = layout.findIndex((obj) => obj.id === state.selectedObjectId);
         if (index >= 0) {
           const [obj] = layout.splice(index, 1), inventory = JSON.parse(localStorage.getItem('agenthq_object_inventory') || '[]');
