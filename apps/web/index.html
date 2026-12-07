@@ -6351,8 +6351,10 @@
       canvas.addEventListener('pointermove', (e) => {
         if (!state.objectDrag) return;
         const p = canvasWorldPoint(e), obj = state.objectDrag.obj;
-        obj.x = Math.max(18, Math.min(WORLD_W - 18, Math.round(p.x + state.objectDrag.dx)));
-        obj.y = Math.max(100, Math.min(WORLD_H - 20, Math.round(p.y + state.objectDrag.dy)));
+        // Snap to 48px grid units for precise placement
+        const snap = 48;
+        obj.x = Math.max(18, Math.min(WORLD_W - 18, Math.round((p.x + state.objectDrag.dx) / snap) * snap));
+        obj.y = Math.max(100, Math.min(WORLD_H - 20, Math.round((p.y + state.objectDrag.dy) / snap) * snap));
         if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { x:obj.x, y:obj.y });
       });
       canvas.addEventListener('pointerup', () => {
@@ -6431,9 +6433,12 @@
           const point = state.camera.iso ? PA.unproject(cx, cy) : { x: cx, y: cy };
           const meta = OBJECT_CATALOG.find((item) => item.type === state.placementObjectType);
           if (meta) {
-            getObjectLayout(currentFloorId).push({ id: `${currentFloorId}-${meta.type}-${Date.now()}`, type: meta.type, x: Math.round(point.x), y: Math.round(point.y), rotation: 0, width: meta.width, height: meta.height });
+            const snap = 48;
+            const targetX = Math.max(18, Math.min(WORLD_W - 18, Math.round(point.x / snap) * snap));
+            const targetY = Math.max(100, Math.min(WORLD_H - 20, Math.round(point.y / snap) * snap));
+            getObjectLayout(currentFloorId).push({ id: `${currentFloorId}-${meta.type}-${Date.now()}`, type: meta.type, x: targetX, y: targetY, rotation: 0, width: meta.width, height: meta.height });
             saveObjectLayout(); state.placementObjectType = null; canvas.style.cursor = 'pointer'; renderObjectInventory();
-            showToast(`${meta.label} placed on this floor.`);
+            showToast(`${meta.label} placed on floor grid.`);
           }
           return;
         }
