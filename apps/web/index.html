@@ -5403,27 +5403,26 @@
       PA.drawFloor = (now) => {
         const c = ctx, W = WORLD_W, H = WORLD_H;
         const floorPatternCleared = localStorage.getItem(`agenthq_floor_pattern_${currentFloorId}`) === 'cleared';
-        // Neutral concrete slab is the default floor. Furniture and rugs are
-        // separate layers, so clearing the room leaves a clean cement shell.
-        PA.box(0, 0, W, H, 18, '#4b5055', { z: -18, noTop: true });
-        PA.floorQuad(0, 0, W, H, '#8b9298', 0.3);
-        if (!floorPatternCleared) PA.floorQuad(0, 0, W, H, '#8b9298', 0.3);
+        // Clean minimalist modern concrete slab
+        PA.box(0, 0, W, H, 18, '#26282c', { z: -18, noTop: true });
+        PA.floorQuad(0, 0, W, H, '#3a3f44', 0.3);
+        if (!floorPatternCleared) PA.floorQuad(0, 0, W, H, '#3a3f44', 0.3);
         if (floorPatternCleared) { c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,0)'; }
         c.lineWidth = 1;
         c.beginPath();
-        for (let r = 0, y = 0; y <= H; r++, y += 24) {
+        for (let r = 0, y = 0; y <= H; r++, y += 48) {
           const a = isoPoint(0, y, 0.5), b = isoPoint(W, y, 0.5);
           c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
         }
-        c.strokeStyle = 'rgba(12,6,3,0.55)'; c.stroke();
+        c.strokeStyle = 'rgba(0,0,0,0.18)'; c.stroke();
         c.beginPath();
-        for (let r = 0, y = 0; y < H; r++, y += 24) {
-          for (let x = (r % 3) * 60 + 30; x < W; x += 180) {
-            const a = isoPoint(x, y, 0.5), b = isoPoint(x, y + 24, 0.5);
+        for (let r = 0, y = 0; y < H; r++, y += 48) {
+          for (let x = (r % 2) * 120 + 60; x < W; x += 240) {
+            const a = isoPoint(x, y, 0.5), b = isoPoint(x, y + 48, 0.5);
             c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
           }
         }
-        c.strokeStyle = 'rgba(12,6,3,0.35)'; c.stroke();
+        c.strokeStyle = 'rgba(0,0,0,0.12)'; c.stroke();
         c.beginPath();
         for (let r = 0, y = 2; y < H; r++, y += 24) {
           const a = isoPoint(0, y, 0.5), b = isoPoint(W, y, 0.5);
