@@ -6405,15 +6405,17 @@
       els.btnClearDefaultRoom?.addEventListener('click', () => {
         localStorage.setItem(`agenthq_default_room_${currentFloorId}`, 'cleared');
         localStorage.setItem(`agenthq_floor_pattern_${currentFloorId}`, 'cleared');
+        persistDefaultObject({ id: 'default-glass-walls', label: 'Glass Walls' }, { hidden: true });
         localStorage.removeItem(`agenthq_default_objects_${currentFloorId}`);
         state.selectedObjectId = null; state.hoveredObjectId = null;
-        showToast('Entire room cleared: objects, rugs, tiles, and floor patterns removed.');
+        showToast('Entire room cleared: objects, glass walls, rugs, tiles, and floor patterns removed.');
       });
       els.btnRestoreDefaultRoom?.addEventListener('click', () => {
         localStorage.removeItem(`agenthq_default_room_${currentFloorId}`);
         localStorage.removeItem(`agenthq_floor_pattern_${currentFloorId}`);
+        persistDefaultObject({ id: 'default-glass-walls', label: 'Glass Walls' }, { hidden: false });
         localStorage.removeItem(`agenthq_default_objects_${currentFloorId}`);
-        showToast('All room defaults and floor patterns restored.');
+        showToast('All room defaults, glass walls, and floor patterns restored.');
       });
       els.btnConvertDefaultsGLB?.addEventListener('click', () => {
         const layout = getObjectLayout(currentFloorId);
