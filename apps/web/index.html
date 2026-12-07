@@ -5410,20 +5410,20 @@
         }
         c.strokeStyle = 'rgba(0,0,0,0.12)'; c.stroke();
 
-        // 🌟 Interactive Object Placement Grid Overlay (Visible when placing items or in edit mode)
+      // 🌟 Interactive Object Placement Grid Overlay (Visible when placing items or in edit mode)
         if (state.objectEditMode || state.placementObjectType) {
           c.save();
           const step = 48;
           for (let x = 40; x < W - 40; x += step) {
             for (let y = 40; y < H - 40; y += step) {
-              const p = isoPoint(x, y, 0.6);
-              c.fillStyle = 'rgba(56, 189, 248, 0.28)';
-              c.fillRect(p.x - 2, p.y - 1, 4, 2);
-              // Draw subtle isometric diamond tile cell
               const p0 = isoPoint(x, y, 0.5), p1 = isoPoint(x + step, y, 0.5), p2 = isoPoint(x + step, y + step, 0.5), p3 = isoPoint(x, y + step, 0.5);
-              c.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+              c.strokeStyle = 'rgba(56, 189, 248, 0.22)';
               c.lineWidth = 1;
               c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.lineTo(p3.x, p3.y); c.closePath(); c.stroke();
+              // Highlight cell center dot
+              const cp = isoPoint(x + step / 2, y + step / 2, 0.5);
+              c.fillStyle = 'rgba(56, 189, 248, 0.45)';
+              c.fillRect(cp.x - 1, cp.y - 1, 2, 2);
             }
           }
           c.restore();
