@@ -6371,6 +6371,7 @@
         renderObjectInventory();
         showToast(`Object angle set to ${deg}°`);
       });
+      els.btnStoreObject?.addEventListener('click', () => {
         const layout = getObjectLayout(currentFloorId), index = layout.findIndex((obj) => obj.id === state.selectedObjectId);
         if (index >= 0) {
           const [obj] = layout.splice(index, 1), inventory = JSON.parse(localStorage.getItem('agenthq_object_inventory') || '[]');
