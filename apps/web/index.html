@@ -5389,7 +5389,7 @@
       PA.drawFloor = (now) => {
         const c = ctx, W = WORLD_W, H = WORLD_H;
         const floorPatternCleared = localStorage.getItem(`agenthq_floor_pattern_${currentFloorId}`) === 'cleared';
-        // Clean minimalist modern concrete slab
+        // Neutral concrete slab
         PA.box(0, 0, W, H, 18, '#26282c', { z: -18, noTop: true });
         PA.floorQuad(0, 0, W, H, '#3a3f44', 0.3);
         if (!floorPatternCleared) PA.floorQuad(0, 0, W, H, '#3a3f44', 0.3);
@@ -5409,12 +5409,25 @@
           }
         }
         c.strokeStyle = 'rgba(0,0,0,0.12)'; c.stroke();
-        c.beginPath();
-        for (let r = 0, y = 2; y < H; r++, y += 24) {
-          const a = isoPoint(0, y, 0.5), b = isoPoint(W, y, 0.5);
-          c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+
+        // 🌟 Interactive Object Placement Grid Overlay (Visible when placing items or in edit mode)
+        if (state.objectEditMode || state.placementObjectType) {
+          c.save();
+          const step = 48;
+          for (let x = 40; x < W - 40; x += step) {
+            for (let y = 40; y < H - 40; y += step) {
+              const p = isoPoint(x, y, 0.6);
+              c.fillStyle = 'rgba(56, 189, 248, 0.28)';
+              c.fillRect(p.x - 2, p.y - 1, 4, 2);
+              // Draw subtle isometric diamond tile cell
+              const p0 = isoPoint(x, y, 0.5), p1 = isoPoint(x + step, y, 0.5), p2 = isoPoint(x + step, y + step, 0.5), p3 = isoPoint(x, y + step, 0.5);
+              c.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+              c.lineWidth = 1;
+              c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.lineTo(p3.x, p3.y); c.closePath(); c.stroke();
+            }
+          }
+          c.restore();
         }
-        c.strokeStyle = 'rgba(255,225,180,0.045)'; c.stroke();
 
         // Server room anti-static tiles
         if (!floorPatternCleared) PA.floorQuad(704, 298, 386, 134, '#0d1424', 0.6);
