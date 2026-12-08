@@ -42,6 +42,13 @@
     .btn-rose:hover { background: #be123c; }
     .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; border: 1px solid var(--accent); color: var(--text-main); padding: 10px 18px; border-radius: 8px; font: 12px var(--font-mono); box-shadow: 0 10px 25px rgba(0,0,0,0.5); transform: translateY(100px); opacity: 0; transition: all .3s cubic-bezier(0.16, 1, 0.3, 1); z-index: 9999; }
     .toast.show { transform: translateY(0); opacity: 1; }
+    .wide { max-width: 1200px; width: calc(100% - 40px); margin: 0 auto 28px; }
+    .drop { border: 2px dashed var(--border-strong); border-radius: 10px; padding: 22px; text-align: center; color: var(--text-sub); font: 11px var(--font-mono); cursor: pointer; transition: border-color .2s, background .2s; }
+    .drop.over { border-color: var(--accent); background: rgba(56,189,248,0.08); }
+    .img-preview { width: 100%; max-height: 190px; object-fit: contain; background: #050912; border: 1px solid var(--border-color); border-radius: 8px; image-rendering: auto; }
+    .chip { font: 10px var(--font-mono); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-sub); }
+    .chip.ok { border-color: #10b981; color: #6ee7b7; background: rgba(16,185,129,0.10); }
+    .chip.off { border-color: #f59e0b; color: #fcd34d; background: rgba(245,158,11,0.10); }
   </style>
 </head>
 <body>
@@ -76,11 +83,71 @@
     </div>
   </main>
 
+  <section class="wide panel" id="aiPanel">
+    <div class="panel-title">
+      <span>🧠 AI IMAGE → 3D GLB CONVERTER</span>
+      <span id="aiStatus" class="chip off">AI: checking…</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:start;">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div id="dropZone" class="drop">
+          Drop an image here, or click to browse<br>
+          <span style="color:#475569;">PNG / JPG / WEBP — transparent PNG gives the best shape</span>
+        </div>
+        <input id="fileInput" type="file" accept="image/*" style="display:none;">
+        <img id="imgPreview" class="img-preview" alt="Selected image preview" style="display:none;">
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label class="form-label">
+            Voxel Resolution
+            <input id="optRes" class="form-input" type="number" value="32" min="8" max="64">
+          </label>
+          <label class="form-label">
+            Depth (voxels)
+            <input id="optDepth" class="form-input" type="number" value="4" min="1" max="12">
+          </label>
+        </div>
+
+        <label class="form-label" style="flex-direction:row;align-items:center;gap:8px;">
+          <input id="optRemoveBg" type="checkbox" checked>
+          Auto-remove flat background
+        </label>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="btnAiConvert" class="btn btn-primary">✨ AI Convert to GLB</button>
+          <button id="btnLocalConvert" class="btn">⚡ Quick Convert</button>
+          <button id="btnDownloadGlb" class="btn" disabled>⬇ Download .glb</button>
+          <button id="btnAddToCatalog" class="btn btn-primary" disabled>➕ Add as Object</button>
+        </div>
+
+        <div style="font:10px/1.6 var(--font-mono);color:#64748b;">
+          AI mode uses <b>GEMINI_API_KEY</b> from the server <code>.env</code>, or the Gemini key saved in
+          <a href="/" style="color:var(--accent);">Studio Settings</a>. Without a key, Quick Convert still
+          builds a real, downloadable GLB locally.
+        </div>
+
+        <div id="aiLog" style="font:10px/1.6 var(--font-mono);color:var(--text-sub);min-height:32px;white-space:pre-wrap;"></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="background:#050912;border:1px solid var(--border-color);border-radius:8px;overflow:hidden;">
+          <div id="glbViewerHost" style="height:280px;"></div>
+          <div id="viewerEmpty" style="height:280px;display:grid;place-items:center;color:#475569;font:11px var(--font-mono);text-align:center;padding:20px;margin-top:-280px;pointer-events:none;">
+            Your generated 3D model will appear here
+          </div>
+        </div>
+        <div id="aiSummary" style="font:11px/1.7 var(--font-mono);color:var(--text-sub);"></div>
+      </div>
+    </div>
+  </section>
+
   <div id="toast" class="toast">Configuration saved successfully!</div>
 
+  <script src="/image2glb.js"></script>
   <script>
     const OBJECT_CATALOG = [
-      { type:'desk', label:'Desk', model:'/asset/objects/Desk/Desk_Outline.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:96, height:62, scale:1, rotation:0 },
+      { type:'desk', label:'Desk', model:'/asset/objects/Desk/Desk.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:96, height:62, scale:1, rotation:0 },
       { type:'chair', label:'Office Chair', model:'/asset/objects/Office_Chair_Blue/Office_Chair_Blue_Outline.glb', file:'Tiles/Furniture/office_furniture_chair_task_01.png', width:48, height:72, scale:1, rotation:0 },
       { type:'plant', label:'Tall Plant', model:'/asset/objects/Plant_Tall/Plant_Tall_Outline.glb', file:'Tiles/Decor/office_decor_plant_broadleaf_01.png', width:54, height:82, scale:1, rotation:0 },
       { type:'monitor', label:'CRT Monitor', model:'/asset/objects/CRT_Monitor/CRT_Monitor_Outline.glb', file:'Tiles/Electronics/office_electronics_monitor_single_off_01.png', width:45, height:42, scale:1, rotation:0 },
@@ -95,7 +162,7 @@
       { type:'bin', label:'Trash Bin', model:'/asset/objects/Trash_Bin/Trash_Bin_Outline.glb', file:'Tiles/Decor/office_decor_bin_waste_01.png', width:28, height:38, scale:1, rotation:0 },
       { type:'clock', label:'Wall Clock', model:'/asset/objects/Wall_Clock/Wall_Clock_Outline.glb', file:'Tiles/Electronics/office_electronics_clock_wall_01.png', width:32, height:32, scale:1, rotation:0 },
       { type:'cooler', label:'Water Cooler', model:'/asset/objects/Water_Cooler/Water_Cooler_Outline.glb', file:'Tiles/Decor/office_decor_refrigerator_compact_01.png', width:42, height:70, scale:1, rotation:0 },
-      { type:'floor', label:'Office Floor Tile', model:'/asset/objects/Desk/Desk_Outline.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:120, height:80, scale:1, rotation:0 },
+      { type:'floor', label:'Office Floor Tile', model:'/asset/objects/Desk/Desk.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:120, height:80, scale:1, rotation:0 },
       { type:'wall', label:'Office Wall Segment', model:'/asset/objects/Filing_Cabinet/Filing_Cabinet_Outline.glb', file:'Tiles/Furniture/office_furniture_cabinet_filing_tall_01.png', width:120, height:90, scale:1, rotation:0 }
     ];
 
@@ -120,16 +187,27 @@
       setTimeout(() => t.classList.remove('show'), 2500);
     }
 
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     function renderCatalog() {
       const grid = document.getElementById('catalogGrid');
+      const count = document.getElementById('catalogCount');
+      if (count) count.textContent = currentCatalog.length + ' assets';
       grid.innerHTML = currentCatalog.map(item => `
         <div class="object-card ${selectedType === item.type ? 'active' : ''}" data-select="${item.type}">
           <div style="height:110px;background:#050912;border-radius:6px;display:grid;place-items:center;overflow:hidden;">
-            <model-viewer src="${item.model}" camera-controls interaction-prompt="none" shadow-intensity=".6" style="width:100%;height:110px;"></model-viewer>
+            ${item.file
+              ? `<img src="/asset/objects/${esc(item.file)}" alt="${esc(item.label)}" loading="lazy" style="max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;">`
+              : `<div style="color:#475569;text-align:center;font:9px var(--font-mono);">
+                   <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="1.4">
+                     <path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z"/><path d="M3 7l9 5 9-5"/><path d="M12 12v10"/>
+                   </svg>
+                   <div style="margin-top:4px;">3D asset</div>
+                 </div>`}
           </div>
-          <div style="font:700 12px var(--font-sans);color:#f8fafc;margin-top:2px;">${item.label}</div>
+          <div style="font:700 12px var(--font-sans);color:#f8fafc;margin-top:2px;">${esc(item.label)}</div>
           <div style="display:flex;justify-content:space-between;font:10px var(--font-mono);color:var(--text-sub);">
-            <span>Type: ${item.type}</span>
+            <span>Type: ${esc(item.type)}</span>
             <span>Size: ${item.width}×${item.height}px</span>
           </div>
         </div>
@@ -151,12 +229,12 @@
 
       pane.innerHTML = `
         <div style="background:#050912;border-radius:8px;padding:8px;text-align:center;margin-bottom:6px;">
-          <model-viewer src="${item.model}" camera-controls auto-rotate camera-orbit="45deg 55deg 2.5m" shadow-intensity="1" style="width:100%;height:180px;"></model-viewer>
-          <div style="font:700 12px var(--font-sans);color:#f8fafc;margin-top:6px;">${item.label}</div>
+          <model-viewer src="${esc(item.model)}" camera-controls auto-rotate camera-orbit="45deg 55deg 2.5m" shadow-intensity="1" style="width:100%;height:180px;"></model-viewer>
+          <div style="font:700 12px var(--font-sans);color:#f8fafc;margin-top:6px;">${esc(item.label)}</div>
         </div>
         <label class="form-label">
           Object Label Name
-          <input id="editLabel" class="form-input" type="text" value="${item.label}" />
+          <input id="editLabel" class="form-input" type="text" value="${esc(item.label)}" />
         </label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <label class="form-label">
@@ -180,7 +258,7 @@
         </div>
         <label class="form-label">
           GLB Model Path
-          <input id="editModel" class="form-input" type="text" value="${item.model}" />
+          <input id="editModel" class="form-input" type="text" value="${esc(item.model)}" />
         </label>
         <button id="btnApplyChanges" class="btn btn-primary" style="margin-top:6px;">Apply Asset Changes</button>
       `;
@@ -212,6 +290,218 @@
 
     renderCatalog();
     renderSelectedEditor();
+
+    // ------------------------------------------------------ AI image → 3D GLB
+    const $ = (id) => document.getElementById(id);
+    const aiState = { image: null, imageDataUrl: null, glbBlob: null, glbDataUrl: null, label: 'Custom Object', fileLabel: '' };
+
+    const setLog = (msg) => { $('aiLog').textContent = msg || ''; };
+
+    function setAiStatus(ok, text) {
+      const chip = $('aiStatus');
+      chip.className = 'chip ' + (ok ? 'ok' : 'off');
+      chip.textContent = text;
+    }
+
+    const browserKey = () => (localStorage.getItem('agenthq_key_gemini') || '').trim();
+
+    function refreshAiStatus() {
+      fetch('/api/image-to-glb/status')
+        .then(r => r.json())
+        .then(s => {
+          if (s.ai) setAiStatus(true, `AI: ${s.model}`);
+          else if (browserKey()) setAiStatus(true, 'AI: gemini (browser key)');
+          else setAiStatus(false, 'AI: offline — local mode');
+        })
+        .catch(() => setAiStatus(false, 'AI: offline — local mode'));
+    }
+    refreshAiStatus();
+
+    // Downscale the source so the AI payload stays small.
+    function toDataUrl(img, max = 512) {
+      const ratio = Math.min(1, max / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.width * ratio));
+      cv.height = Math.max(1, Math.round(img.height * ratio));
+      const g = cv.getContext('2d');
+      g.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/png');
+    }
+
+    async function pickFile(file) {
+      if (!file || !/^image\//.test(file.type)) return showToast('Please choose an image file.');
+      try {
+        const img = await window.Image2GLB.loadImage(file);
+        aiState.image = img;
+        aiState.imageDataUrl = toDataUrl(img);
+        aiState.fileLabel = (file.name || '').replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Custom Object';
+        $('imgPreview').src = aiState.imageDataUrl;
+        $('imgPreview').style.display = 'block';
+        setLog(`Loaded ${file.name} — ${img.width}×${img.height}px. Ready to convert.`);
+      } catch (e) {
+        showToast(e.message || 'Could not load that image.');
+      }
+    }
+
+    $('dropZone').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', (e) => pickFile(e.target.files[0]));
+    ['dragenter', 'dragover'].forEach(ev => $('dropZone').addEventListener(ev, (e) => {
+      e.preventDefault(); $('dropZone').classList.add('over');
+    }));
+    ['dragleave', 'drop'].forEach(ev => $('dropZone').addEventListener(ev, (e) => {
+      e.preventDefault(); $('dropZone').classList.remove('over');
+    }));
+    $('dropZone').addEventListener('drop', (e) => pickFile(e.dataTransfer.files[0]));
+
+    async function showResult(result, analysis) {
+      aiState.glbBlob = result.blob;
+      aiState.glbUrl = result.url;
+      aiState.glbDataUrl = null;
+      aiState.label = (analysis && analysis.label) || aiState.fileLabel || 'Custom Object';
+      aiState.glbDataUrl = await window.Image2GLB.blobToDataURL(result.blob);
+
+      $('viewerEmpty').style.display = 'none';
+      // model-viewer cannot fetch blob: URLs, so preview through a data URL.
+      $('glbViewerHost').innerHTML =
+        `<model-viewer src="${esc(aiState.glbDataUrl)}" camera-controls auto-rotate shadow-intensity="1" ` +
+        `style="width:100%;height:280px;background:#050912;"></model-viewer>`;
+
+      const kb = (result.bytes / 1024).toFixed(1);
+      $('aiSummary').innerHTML = [
+        `<b style="color:var(--accent)">${esc(aiState.label)}</b>`,
+        analysis && analysis.description ? esc(analysis.description) : '',
+        `Grid ${result.grid.nx}×${result.grid.ny}×${result.grid.nz} · ${result.faces.toLocaleString()} faces · ${kb} KB`,
+        analysis && analysis.palette && analysis.palette.length
+          ? analysis.palette.map(c => `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${c};border:1px solid #334155;margin-right:4px;"></span>`).join('')
+          : ''
+      ].filter(Boolean).join('<br>');
+
+      $('btnDownloadGlb').disabled = false;
+      $('btnAddToCatalog').disabled = false;
+    }
+
+    function readOptions() {
+      return {
+        resolution: Number($('optRes').value) || 32,
+        depth: Number($('optDepth').value) || 4,
+        removeBackground: $('optRemoveBg').checked
+      };
+    }
+
+    async function convertWith(options) {
+      return window.Image2GLB.convert(aiState.image, options);
+    }
+
+    $('btnLocalConvert').addEventListener('click', async () => {
+      if (!aiState.image) return showToast('Choose an image first.');
+      setLog('Building voxel mesh locally…');
+      try {
+        const result = await convertWith(readOptions());
+        await showResult(result, null);
+        setLog('Done — local voxel reconstruction complete.');
+      } catch (e) {
+        setLog('Conversion failed: ' + e.message);
+        showToast(e.message || 'Conversion failed.');
+      }
+    });
+
+    $('btnAiConvert').addEventListener('click', async () => {
+      if (!aiState.image) return showToast('Choose an image first.');
+      const btn = $('btnAiConvert');
+      btn.disabled = true;
+      setLog('Asking the AI to analyse the image…');
+      try {
+        const resp = await fetch('/api/image-to-glb', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: aiState.imageDataUrl, apiKey: browserKey() })
+        });
+        const data = await resp.json();
+
+        let analysis = data.analysis;
+        if (data.ai && analysis) {
+          setLog(`AI: "${analysis.label}" (${analysis.category}, ${analysis.silhouette}) — building mesh…`);
+          $('optRes').value = analysis.resolution;
+          $('optDepth').value = analysis.depth;
+          $('optRemoveBg').checked = analysis.removeBackground;
+        } else {
+          let why = String(data.reason || data.error || 'no key');
+          if (data.detail) why += ' — ' + String(data.detail).slice(0, 120);
+          why = why.replace(/\.+$/, '');
+          setLog('AI unavailable (' + why + '). Falling back to local conversion…');
+        }
+
+        const options = Object.assign(readOptions(), analysis ? {
+          resolution: analysis.resolution,
+          depth: analysis.depth,
+          removeBackground: analysis.removeBackground,
+          backgroundTolerance: analysis.backgroundTolerance,
+          alphaThreshold: analysis.alphaThreshold
+        } : {});
+
+        const result = await convertWith(options);
+        await showResult(result, analysis);
+        if (analysis) setLog(`AI-guided model ready — "${analysis.label}".`);
+      } catch (e) {
+        setLog('AI conversion failed: ' + e.message + ' — try Quick Convert.');
+        showToast('AI conversion failed. Try Quick Convert.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('btnDownloadGlb').addEventListener('click', () => {
+      if (!aiState.glbUrl) return;
+      const a = document.createElement('a');
+      a.href = aiState.glbUrl;
+      a.download = aiState.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '.glb';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('GLB downloaded.');
+    });
+
+    $('btnAddToCatalog').addEventListener('click', async () => {
+      if (!aiState.glbBlob) return;
+      const btn = $('btnAddToCatalog');
+      btn.disabled = true;
+      setLog('Saving GLB to the asset library…');
+      try {
+        const dataUrl = aiState.glbDataUrl || await window.Image2GLB.blobToDataURL(aiState.glbBlob);
+        const resp = await fetch('/api/assets/glb', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: aiState.label, dataUrl })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Save failed');
+
+        const base = aiState.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'custom';
+        let type = base, n = 2;
+        while (currentCatalog.some(c => c.type === type)) type = base + '-' + n++;
+
+        currentCatalog.push({
+          type,
+          label: aiState.label,
+          model: data.url,
+          file: '',
+          width: 64,
+          height: 64,
+          scale: 1,
+          rotation: 0
+        });
+        selectedType = type;
+        renderCatalog();
+        renderSelectedEditor();
+        setLog(`Added "${aiState.label}" as object type "${type}".`);
+        showToast('Added to object catalog — remember to Save All.');
+      } catch (e) {
+        setLog('Could not save GLB: ' + e.message);
+        showToast('Could not save GLB: ' + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

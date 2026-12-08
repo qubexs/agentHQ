@@ -2065,7 +2065,7 @@
       // GLB-first object library. `model` is used by the 3D library/viewer;
       // `file` remains a pixel fallback for the existing canvas renderer.
       const OBJECT_CATALOG = [
-        { type:'desk', label:'Desk', model:'asset/objects/Desk/Desk_Outline.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:96, height:62 },
+        { type:'desk', label:'Desk', model:'asset/objects/Desk/Desk.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:96, height:62 },
         { type:'chair', label:'Office Chair', model:'asset/objects/Office_Chair_Blue/Office_Chair_Blue_Outline.glb', file:'Tiles/Furniture/office_furniture_chair_task_01.png', width:48, height:72 },
         { type:'plant', label:'Tall Plant', model:'asset/objects/Plant_Tall/Plant_Tall_Outline.glb', file:'Tiles/Decor/office_decor_plant_broadleaf_01.png', width:54, height:82 },
         { type:'monitor', label:'CRT Monitor', model:'asset/objects/CRT_Monitor/CRT_Monitor_Outline.glb', file:'Tiles/Electronics/office_electronics_monitor_single_off_01.png', width:45, height:42 },
@@ -2080,9 +2080,30 @@
         { type:'bin', label:'Trash Bin', model:'asset/objects/Trash_Bin/Trash_Bin_Outline.glb', file:'Tiles/Decor/office_decor_bin_waste_01.png', width:28, height:38 },
         { type:'clock', label:'Wall Clock', model:'asset/objects/Wall_Clock/Wall_Clock_Outline.glb', file:'Tiles/Electronics/office_electronics_clock_wall_01.png', width:32, height:32 },
         { type:'cooler', label:'Water Cooler', model:'asset/objects/Water_Cooler/Water_Cooler_Outline.glb', file:'Tiles/Decor/office_decor_refrigerator_compact_01.png', width:42, height:70 },
-        { type:'floor', label:'Office Floor Tile', model:'asset/objects/Desk/Desk_Outline.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:120, height:80 },
+        { type:'floor', label:'Office Floor Tile', model:'asset/objects/Desk/Desk.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:120, height:80 },
         { type:'wall', label:'Office Wall Segment', model:'asset/objects/Filing_Cabinet/Filing_Cabinet_Outline.glb', file:'Tiles/Furniture/office_furniture_cabinet_filing_tall_01.png', width:120, height:90 }
       ];
+      // Merge objects created in the standalone /editor (including AI image → GLB
+      // conversions) so they can be placed and edited in the studio.
+      try {
+        const editorCatalog = JSON.parse(localStorage.getItem('agenthq_standalone_editor_catalog') || '[]');
+        editorCatalog.forEach((item) => {
+          if (!item || !item.type || !item.model) return;
+          const merged = {
+            type: item.type,
+            label: item.label || item.type,
+            model: String(item.model).replace(/^\/+/, ''),
+            file: item.file || '',
+            width: item.width || 48,
+            height: item.height || 48,
+            scale: item.scale,
+            rotation: item.rotation
+          };
+          const existing = OBJECT_CATALOG.find((o) => o.type === item.type);
+          if (existing) Object.assign(existing, merged);
+          else OBJECT_CATALOG.push(merged);
+        });
+      } catch (e) { /* ignore malformed editor catalog */ }
       const DEFAULT_EDITABLE_OBJECTS = [
         { id:'default-glass-walls', label:'Glass Walls', group:'structure', type:'cabinet', x:744, y:108, width:300, height:220 }
       ];
@@ -5882,11 +5903,47 @@
             ctx.restore();
           }, null, bias);
         };
+        // Fallback for objects with no pixel sprite (e.g. AI-generated GLBs):
+        // draw a solid isometric crate so the object is always visible/selectable.
+        const assetBox = (x, y, width, height, rotation = 0, objectId = null) => {
+          add(x, y, () => {
+            const rad = ((rotation || 0) * Math.PI) / 180;
+            const hw = Math.max(16, width * 0.40), hd = Math.max(12, width * 0.22);
+            const hgt = Math.max(24, height);
+            const c = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([lx, ly]) => ({
+              x: x + lx * Math.cos(rad) - ly * Math.sin(rad),
+              y: y + lx * Math.sin(rad) + ly * Math.cos(rad)
+            }));
+            const bot = c.map((q) => isoPoint(q.x, q.y, 0));
+            const top = c.map((q) => isoPoint(q.x, q.y, hgt));
+            ctx.save();
+            ctx.beginPath(); bot.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+            ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fill();
+            const shades = ['#475569', '#64748b', '#334155', '#52627a'];
+            for (let i = 0; i < 4; i++) {
+              const j = (i + 1) % 4;
+              ctx.beginPath();
+              ctx.moveTo(bot[i].x, bot[i].y); ctx.lineTo(bot[j].x, bot[j].y);
+              ctx.lineTo(top[j].x, top[j].y); ctx.lineTo(top[i].x, top[i].y);
+              ctx.closePath(); ctx.fillStyle = shades[i]; ctx.fill();
+            }
+            ctx.beginPath(); top.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+            ctx.fillStyle = '#94a3b8'; ctx.fill();
+            if (objectId && (state.selectedObjectId === objectId || state.hoveredObjectId === objectId)) {
+              ctx.strokeStyle = state.selectedObjectId === objectId ? '#fbbf24' : '#38bdf8';
+              ctx.lineWidth = state.selectedObjectId === objectId ? 3 : 2; ctx.stroke();
+            }
+            ctx.restore();
+          }, null, 0);
+        };
         // High-visibility objects from the supplied Tile pack. The layout is
         // floor-specific and replaces the old fixed asset placements.
         layout.forEach((obj) => {
           const meta = OBJECT_CATALOG.find((item) => item.type === obj.type);
-          if (meta) assetProp(meta.file, obj.x, obj.y, obj.width || meta.width, obj.height || meta.height, 24, 1, obj.rotation || 0, obj.id);
+          if (!meta) return;
+          const w = obj.width || meta.width, h = obj.height || meta.height;
+          if (meta.file) assetProp(meta.file, obj.x, obj.y, w, h, 24, 1, obj.rotation || 0, obj.id);
+          else assetBox(obj.x, obj.y, w, h, obj.rotation || 0, obj.id);
         });
         void mood;
         return items;
@@ -6970,7 +7027,11 @@
         if (!els.objectLibraryGrid) return;
         els.objectLibraryCount.textContent = `${items.length} assets`;
         els.objectLibraryGrid.innerHTML = items.map((obj) => `<div style="background:#0f172a;border:1px solid #233048;border-radius:8px;padding:7px;text-align:center;">
-          <div style="height:92px;display:grid;place-items:center;background:#080d18;border-radius:5px;margin-bottom:5px;"><model-viewer src="${obj.model}" camera-controls interaction-prompt="none" shadow-intensity=".7" style="width:100%;height:92px;" alt="${obj.label}"></model-viewer></div>
+          <div style="height:92px;display:grid;place-items:center;background:#080d18;border-radius:5px;margin-bottom:5px;">${
+            obj.file
+              ? `<img src="asset/objects/${obj.file}" alt="${obj.label}" loading="lazy" style="max-width:100%;max-height:92px;object-fit:contain;image-rendering:pixelated;">`
+              : `<model-viewer src="${obj.model}" camera-controls interaction-prompt="none" shadow-intensity=".7" style="width:100%;height:92px;" alt="${obj.label}"></model-viewer>`
+          }</div>
           <div style="color:#f8fafc;font:700 10px var(--font-mono);">${obj.label}</div><div style="color:#38bdf8;font:8px var(--font-mono);">GLB</div>
           <button class="btn btn-sm btn-cyan-soft" data-library-place="${obj.type}" style="width:100%;margin-top:6px;justify-content:center;">＋ Place on Floor</button>
         </div>`).join('');
@@ -7043,6 +7104,10 @@
           }
         });
       } catch(e) {}
+      els.btnOpenObjectLibrary?.addEventListener('click', () => {
+        renderObjectLibrary(els.objectLibrarySearch?.value || '');
+        els.objectLibraryModal.classList.add('open');
+      });
       els.btnCloseObjectLibrary?.addEventListener('click', () => els.objectLibraryModal.classList.remove('open'));
       els.objectLibrarySearch?.addEventListener('input', (e) => renderObjectLibrary(e.target.value));
 

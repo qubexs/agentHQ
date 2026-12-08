@@ -3,3 +3,5 @@ node_modules/
 apps/server/*.db
 apps/server/*.db-shm
 apps/server/*.db-wal
+apps/web/asset/generated/*.glb
+!apps/web/asset/generated/.gitkeep

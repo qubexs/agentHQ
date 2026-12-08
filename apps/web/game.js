@@ -178,6 +178,14 @@
   }
 
   const MODELS = {
+    // Generic stand-in for imported/AI-generated objects that have no hand
+    // drawn model in this file. Rendered as a shaded crate so they stay
+    // visible, selectable and collidable in the office.
+    custom(m) {
+      m.box(-18, -14, 36, 28, 34, '#5b6b82');
+      m.box(-18, -14, 36, 28, 4, '#8fa0b8', { z: 34 });
+      m.box(-13, -15, 26, 2, 16, '#3f4c5f', { z: 9 });
+    },
     desk(m, o) {
       m.box(-54, -18, 6, 36, 28, METAL); m.box(48, -18, 6, 36, 28, METAL);
       m.box(-48, -16, 96, 4, 18, shade('#4a5468', 0.9), { z: 8 });
@@ -388,11 +396,13 @@
   const FOOT = { desk: [116, 44], chair: [28, 30], plant: [32, 32], monitor: [42, 8], tower: [20, 32], lamp: [22, 22], phone: [24, 18], cabinet: [44, 36], keyboard: [40, 16], mouse: [10, 14], mug: [16, 14], paper: [24, 28], bin: [26, 26], clock: [32, 8], cooler: [26, 26], floor: [120, 80], wall: [120, 12] };
   const quarter = (deg) => ((Math.round((Number(deg) || 0) / 90) % 4) + 4) % 4;
   function footprint(obj) {
-    const base = FOOT[obj.type] || [32, 32], f = quarter(obj.rotation);
+    const custom = [Math.max(20, (Number(obj.width) || 48) * 0.42), Math.max(20, (Number(obj.width) || 48) * 0.42)];
+    const base = FOOT[obj.type] || custom, f = quarter(obj.rotation);
     const [w, d] = f % 2 ? [base[1], base[0]] : base;
     return { x0: obj.x - w / 2, y0: obj.y - d / 2, x1: obj.x + w / 2, y1: obj.y + d / 2 };
   }
   const SOLID = new Set(['desk', 'plant', 'cabinet', 'cooler', 'wall', 'bin']);
+  const isSolid = (type) => SOLID.has(type) || !FOOT[type];
 
   // ---------------------------------------------------------------- pathfinding
   const CELL = 24, COLS = W / CELL, ROWS = H / CELL;
@@ -403,7 +413,7 @@
       FIXED.forEach(([, x, y, w, d]) => rects.push([x - w / 2, y - d / 2, x + w / 2, y + d / 2]));
     }
     if (!opts.glassHidden) GLASS.forEach(([x0, y0, x1, y1]) => rects.push([x0 - 3, y0 - 3, x1 + 3, y1 + 3]));
-    (opts.objects || []).filter((o) => SOLID.has(o.type)).forEach((o) => { const f = footprint(o); rects.push([f.x0, f.y0, f.x1, f.y1]); });
+    (opts.objects || []).filter((o) => isSolid(o.type)).forEach((o) => { const f = footprint(o); rects.push([f.x0, f.y0, f.x1, f.y1]); });
     const grid = new Uint8Array(COLS * ROWS), pad = 9;
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
       const x = i * CELL + CELL / 2, y = j * CELL + CELL / 2;
@@ -804,7 +814,7 @@
     drawWalls(opts);
 
     // editable floor tiles lie flat, so they are painted before everything else
-    const objects = (opts.objects || []).filter((o) => MODELS[o.type]);
+    const objects = (opts.objects || []).filter((o) => o && o.type);
     const items = [];
     const hits = [];
     const addObject = (obj) => {
@@ -813,7 +823,7 @@
         const active = obj.id === opts.selectedId, hover = obj.id === opts.hoveredId;
         if (obj.type !== 'floor') shadow(f.x0, f.y0, f.x1, f.y1);
         if (active || hover) floorRect(f.x0 - 5, f.y0 - 5, f.x1 + 5, f.y1 + 5, active ? 'rgba(251,191,36,0.35)' : 'rgba(56,189,248,0.28)', active ? '#fbbf24' : '#38bdf8', 1);
-        model(obj.type, obj.x, obj.y, quarter(obj.rotation), { screen: '#38bdf8', live: true }, now);
+        model(MODELS[obj.type] ? obj.type : 'custom', obj.x, obj.y, quarter(obj.rotation), { screen: '#38bdf8', live: true }, now);
       };
       const tall = { floor: 4, wall: 96, clock: 98, plant: 76, cabinet: 72, cooler: 70, lamp: 46 }[obj.type] || 44;
       const pts = [];
