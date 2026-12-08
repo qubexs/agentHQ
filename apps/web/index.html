@@ -356,10 +356,9 @@
     canvas#officeCanvas {
       width: 100%;
       height: 100%;
-      max-height: 700px;
-      object-fit: contain;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
+      position: absolute;
+      inset: 0;
+      touch-action: none;
       cursor: pointer;
       display: block;
     }
@@ -407,6 +406,9 @@
       background:rgba(9,13,22,.94); backdrop-filter:blur(8px); color:#cbd5e1;
       font:10px var(--font-mono); box-shadow:0 8px 22px rgba(0,0,0,.35);
     }
+    .object-tools.collapsed { width:auto; }
+    .object-tools.collapsed > :not(#btnObjectEditMode) { display:none !important; }
+    @media (max-width:600px) { .object-tools { bottom:auto; top:52px; } }
     .object-tools-title { color:#fbbf24; font-weight:800; margin-bottom:7px; }
     .object-tools-title span { color:#38bdf8; float:right; font-size:9px; }
     .object-inventory { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; max-height:92px; overflow:auto; }
@@ -1400,7 +1402,7 @@
       <button id="btnSpeed" class="btn btn-sm" title="Toggle Simulation Speed">⚡ 1x</button>
       <button id="btnOpenSettings" class="btn btn-sm" title="Studio Settings &amp; AI Providers">⚙️ Settings</button>
       <button id="btnOpen3DStudio" class="btn btn-sm btn-amber-soft" title="Open GLB/GLTF 3D Studio">◇ 3D Studio</button>
-      <button id="btnOpenHire" class="btn btn-primary btn-sm" onclick="openHireModal()">+ Hire Agent</button>
+      <button id="btnOpenHire" class="btn btn-primary btn-sm">+ Hire Agent</button>
       <button id="btnFocusMission" class="btn btn-primary btn-sm">✦ New Mission</button>
     </div>
   </header>
@@ -1443,9 +1445,9 @@
           <span id="isoAngleLabel">SOUTH</span>
         </div>
         <div id="canvasMoodBadge" class="canvas-mood-badge">☀️ SUNLIT DAY</div>
-        <div id="objectTools" class="object-tools" aria-label="Office object editor">
+        <div id="objectTools" class="object-tools collapsed" aria-label="Office object editor">
           <div class="object-tools-title">▦ FLOOR OBJECTS <span id="objectFloorLabel">FLOOR 01</span></div>
-          <button id="btnObjectEditMode" class="btn btn-sm btn-amber-soft" type="button">✥ Edit Objects: ON</button>
+          <button id="btnObjectEditMode" class="btn btn-sm btn-amber-soft" type="button">✥ Edit Objects: OFF</button>
           <button id="btnOpenObjectLibrary" class="btn btn-sm btn-cyan-soft" type="button">▦ Object Library</button>
           <button id="btnOpenObjectEditor" class="btn btn-sm btn-purple-soft" type="button" style="margin-top:4px;width:100%;">⚙️ Object &amp; Default Editor</button>
           <div id="objectInventory" class="object-inventory"></div>
@@ -1927,6 +1929,7 @@
   ====================================================================== -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+  <script src="game.js"></script>
   <script>
     (function () {
       'use strict';
@@ -2009,8 +2012,8 @@
       // --------------------------------------------------------------------
       // 16-BIT OFFICE WORLD GEOMETRY & LIGHTING THEMES
       // --------------------------------------------------------------------
-      const WORLD_W = 1400;
-      const WORLD_H = 720;
+      const WORLD_W = AHQGame.W;
+      const WORLD_H = AHQGame.H;
 
       const LIGHTING_MODES = [
         {
@@ -2045,38 +2048,9 @@
         }
       ];
 
-      const WAYPOINTS = {
-        door: { x: 700, y: 680 },
-        coffeeSpots: [
-          { x: 110, y: 200 },
-          { x: 150, y: 200 },
-          { x: 130, y: 230 },
-          { x: 600, y: 650 },
-          { x: 640, y: 650 },
-          { x: 560, y: 660 }
-        ],
-        whiteboard: { x: 450, y: 150 },
-        standupSpots: [
-          { x: 380, y: 190 },
-          { x: 430, y: 200 },
-          { x: 480, y: 200 },
-          { x: 530, y: 190 },
-          { x: 405, y: 235 },
-          { x: 505, y: 235 }
-        ],
-        serverRoom: { x: 895, y: 445 },
-        warRoom: { x: 1240, y: 470 },
-        loungeArcade: { x: 500, y: 640 }
-      };
-
-      const DESKS = [
-        { id: 0, x: 370, y: 340, seatX: 370, seatY: 384, monitorColor: '#f59e0b' },
-        { id: 1, x: 540, y: 340, seatX: 540, seatY: 384, monitorColor: '#10b981' },
-        { id: 2, x: 370, y: 486, seatX: 370, seatY: 530, monitorColor: '#38bdf8' },
-        { id: 3, x: 540, y: 486, seatX: 540, seatY: 530, monitorColor: '#ec4899' },
-        { id: 4, x: 860, y: 486, seatX: 860, seatY: 530, monitorColor: '#a855f7' },
-        { id: 5, x: 1000, y: 486, seatX: 1000, seatY: 530, monitorColor: '#fb923c' }
-      ];
+      // Room layout lives in game.js so drawing, walking and clicking agree.
+      const WAYPOINTS = AHQGame.WAYPOINTS;
+      const DESKS = AHQGame.DESKS;
 
       // GLB-first object library. `model` is used by the 3D library/viewer;
       // `file` remains a pixel fallback for the existing canvas renderer.
@@ -2100,7 +2074,7 @@
         { type:'wall', label:'Office Wall Segment', model:'asset/objects/Filing_Cabinet/Filing_Cabinet_Outline.glb', file:'Tiles/Furniture/office_furniture_cabinet_filing_tall_01.png', width:120, height:90 }
       ];
       const DEFAULT_EDITABLE_OBJECTS = [
-        { id:'default-glass-walls', label:'Glass Walls', group:'structure', type:'cabinet', x:695, y:398, width:800, height:604 }
+        { id:'default-glass-walls', label:'Glass Walls', group:'structure', type:'cabinet', x:744, y:108, width:300, height:220 }
       ];
       function defaultObjectState() {
         try { return JSON.parse(localStorage.getItem(`agenthq_default_objects_${currentFloorId}`) || '{}'); } catch (e) { return {}; }
@@ -2525,7 +2499,7 @@
         hoveredObjectId: null,
         placementObjectType: null,
         objectDrag: null,
-        objectEditMode: true
+        objectEditMode: false
       };
 
       // --------------------------------------------------------------------
@@ -2854,9 +2828,21 @@
         spawnEmote(agent.x, agent.y - 68, emoteText, '#fde047');
       }
 
+      function navOptions() {
+        const cleared = localStorage.getItem(`agenthq_default_room_${currentFloorId}`) === 'cleared';
+        return {
+          cleared,
+          glassHidden: cleared || !!defaultObjectState()['default-glass-walls']?.hidden,
+          objects: getObjectLayout(currentFloorId)
+        };
+      }
+
       function moveAgent(agent, tx, ty, nextStatus, bubbleText) {
-        agent.targetX = tx;
-        agent.targetY = ty;
+        const route = AHQGame.findPath(agent, { x: tx, y: ty }, navOptions());
+        const first = route.shift() || { x: tx, y: ty };
+        agent.path = route;
+        agent.targetX = first.x;
+        agent.targetY = first.y;
         agent.status = 'walking';
         agent.pendingStatus = nextStatus || 'idle';
         if (bubbleText) agent.bubble = bubbleText;
@@ -3192,8 +3178,8 @@
           els.liveBannerText.textContent = `Stage 2/4: ${planner.name} sketching ARCH_SPEC at War Room Whiteboard...`;
           moveAgent(
             planner,
-            WAYPOINTS.whiteboard.x - 16,
-            WAYPOINTS.whiteboard.y + 34,
+            WAYPOINTS.whiteboard.x,
+            WAYPOINTS.whiteboard.y,
             'working',
             'Sketching ARCH_SPEC...'
           );
@@ -6075,37 +6061,54 @@
       }
 
       function isoPoint(x, y, z = 0) {
-        const cam = state.camera;
-        const dx = x - WORLD_W / 2;
-        const dy = y - WORLD_H / 2;
-        const c = Math.cos(cam.angle);
-        const s = Math.sin(cam.angle);
-        const rx = dx * c - dy * s;
-        const ry = dx * s + dy * c;
-        // Fit the complete 1400x720 floor inside the 1400x720 canvas.
-        // The previous coefficients projected the corners outside the viewport.
-        return {
-          x: WORLD_W / 2 + (rx - ry) * 0.49,
-          y: WORLD_H / 2 + (rx + ry) * 0.225 - z
-        };
+        return AHQGame.project(x, y, z);
       }
 
-      function drawIsoOfficeScene(now) {
-        PA.drawIso(now);
-      }
-
-      function applyCameraTransform() {
-        const cam = state.camera;
+      function drawGameScene(now) {
+        const cam = state.camera, view = AHQGame.view;
         cam.angle += (cam.targetAngle - cam.angle) * 0.16;
-        if (!cam.iso) return;
-        const cx = WORLD_W / 2;
-        const cy = WORLD_H / 2;
-        // Isometric-style oblique projection: rotate cardinal view, compress depth,
-        // then scale to keep the entire office visible inside the canvas.
-        ctx.translate(cx, cy);
-        ctx.rotate(cam.angle);
-        ctx.scale(0.78, 0.62);
-        ctx.translate(-cx, -cy);
+        view.angle = cam.angle;
+        view.top = !cam.iso;
+
+        // match the backing store to the element so art stays sharp at any size
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+        if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+
+        const mood = LIGHTING_MODES[state.lightingIdx];
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const bg = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 40, canvas.width / 2, canvas.height / 2, canvas.width * 0.8);
+        bg.addColorStop(0, '#2b3350'); bg.addColorStop(1, '#111524');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        AHQGame.fit(canvas.width, canvas.height);
+        ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+        ctx.imageSmoothingEnabled = true;
+        const nav = navOptions();
+        AHQGame.render(ctx, {
+          now,
+          agents: state.agents,
+          selectedAgentId: state.selectedAgentId,
+          objects: nav.objects,
+          selectedId: state.selectedObjectId,
+          hoveredId: state.hoveredObjectId,
+          cleared: nav.cleared,
+          glassHidden: nav.glassHidden,
+          floorCleared: localStorage.getItem(`agenthq_floor_pattern_${currentFloorId}`) === 'cleared',
+          progress: state.missionProgress,
+          mood,
+          sprite: getAgentSprite,
+          nameplate: PA.nameplate,
+          bubble: PA.bubble
+        });
+        PA.isoFX(now);
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        if (mood.ambientTint) {
+          ctx.fillStyle = mood.ambientTint;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
       }
 
       function updateCameraLabel() {
@@ -6124,6 +6127,7 @@
 
       function toggleCameraMode() {
         state.camera.iso = !state.camera.iso;
+        AHQGame.resetCamera();
         updateCameraLabel();
         sfx.blip();
         showToast(state.camera.iso ? 'Isometric 3D camera enabled' : 'Top-down office camera enabled');
@@ -6190,6 +6194,10 @@
             if (Math.abs(dx) > 1.5) {
               ag.facing = dx < 0 ? 'left' : 'right';
             }
+          } else if (ag.status === 'walking' && ag.path && ag.path.length) {
+            const next = ag.path.shift();
+            ag.targetX = next.x;
+            ag.targetY = next.y;
           } else if (ag.status === 'walking') {
             ag.x = ag.targetX;
             ag.y = ag.targetY;
@@ -6217,26 +6225,7 @@
           .filter((p) => p.progress < 1);
 
         // Render Scene
-        ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, WORLD_W, WORLD_H);
-        ctx.save();
-        if (state.camera.iso) {
-          drawIsoOfficeScene(now);
-        } else {
-          applyCameraTransform();
-          drawOfficeScene(now);
-          drawDataPackets(now);
-          drawEmotes();
-        }
-
-        ctx.restore();
-
-        // Ambient Lighting Overlay (Sunset / Midnight Lo-Fi)
-        const mood = LIGHTING_MODES[state.lightingIdx];
-        if (mood.ambientTint) {
-          pxRect(0, 0, WORLD_W, WORLD_H, mood.ambientTint);
-        }
-        PA.postFX(ctx, now);
+        drawGameScene(now);
 
         requestAnimationFrame(tick);
       }
@@ -6261,64 +6250,32 @@
           els.objectAngleInput.value = selected.rotation || 0;
         }
       }
-      function canvasWorldPoint(e) {
-        const rect = canvas.getBoundingClientRect();
-        const sx = (e.clientX - rect.left) * (WORLD_W / rect.width);
-        const sy = (e.clientY - rect.top) * (WORLD_H / rect.height);
-        return state.camera.iso ? PA.unproject(sx, sy) : { x: sx, y: sy };
-      }
       function canvasScreenPoint(e) {
         const rect = canvas.getBoundingClientRect();
-        return {
-          x: (e.clientX - rect.left) * (WORLD_W / rect.width),
-          y: (e.clientY - rect.top) * (WORLD_H / rect.height)
-        };
+        return AHQGame.toScene(
+          (e.clientX - rect.left) * (canvas.width / rect.width),
+          (e.clientY - rect.top) * (canvas.height / rect.height)
+        );
+      }
+      function canvasWorldPoint(e) {
+        const p = canvasScreenPoint(e);
+        return AHQGame.unproject(p.x, p.y);
       }
       function hitDefaultObject(e) {
         const screen = canvasScreenPoint(e);
-        const defaults = activeDefaultObjects().slice().reverse();
-        return defaults.find((obj) => {
-          if (obj.id === 'default-glass-walls') {
-            const segments = [];
-            for (let y = 96; y < 430; y += 56) segments.push([300, y, 300, Math.min(430, y + 56)], [1090, y, 1090, Math.min(430, y + 56)]);
-            for (let y = 520; y < 700; y += 60) segments.push([300, y, 300, Math.min(700, y + 60)], [1090, y, 1090, Math.min(700, y + 60)]);
-            return segments.some(([x0, y0, x1, y1]) => {
-              const a = isoPoint(x0, y0, 31), b = isoPoint(x1, y1, 31);
-              const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-              const t = Math.max(0, Math.min(1, ((screen.x - a.x) * dx + (screen.y - a.y) * dy) / (len * len)));
-              return Math.hypot(screen.x - (a.x + t * dx), screen.y - (a.y + t * dy)) < 18;
-            });
-          }
-          const anchor = isoPoint(obj.x, obj.y, 0);
-          const width = Math.max(55, obj.width * 0.55), height = Math.max(50, obj.height * 0.55);
-          return screen.x >= anchor.x - width && screen.x <= anchor.x + width && screen.y >= anchor.y - height && screen.y <= anchor.y + 28;
+        if (!activeDefaultObjects().some((obj) => obj.id === 'default-glass-walls')) return undefined;
+        const onGlass = AHQGame.GLASS.some(([x0, y0, x1, y1]) => {
+          const a = isoPoint(x0, y0, 39), b = isoPoint(x1, y1, 39);
+          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+          const t = Math.max(0, Math.min(1, ((screen.x - a.x) * dx + (screen.y - a.y) * dy) / (len * len)));
+          return Math.hypot(screen.x - (a.x + t * dx), screen.y - (a.y + t * dy)) < 16;
         });
+        return onGlass ? getDefaultObject('default-glass-walls') : undefined;
       }
       function hitFloorObject(e) {
         const screen = canvasScreenPoint(e);
-        const defaultHit = hitDefaultObject(e);
-        if (defaultHit) return defaultHit;
-        const layout = getObjectLayout(currentFloorId);
-        // Hit the visible projected sprite, not an axis-aligned world rectangle.
-        // This is much easier to use in ISO mode, especially for tiny props.
-        return layout.slice().reverse().find((obj) => {
-          const anchor = isoPoint(obj.x, obj.y, 0);
-          const width = Math.max(42, obj.width || 60) * 0.72;
-          const height = Math.max(48, obj.height || 60) * 0.92;
-          const left = anchor.x - width;
-          const right = anchor.x + width;
-          const top = anchor.y - height;
-          const bottom = anchor.y + 18;
-          return screen.x >= left && screen.x <= right && screen.y >= top && screen.y <= bottom;
-        }) || layout.slice().reverse().find((obj) => {
-          const p = canvasWorldPoint(e);
-          const radius = Math.max(34, (obj.width || 60) * 0.8);
-          return Math.hypot(p.x - obj.x, p.y - obj.y) <= radius;
-        }) || activeDefaultObjects().slice().reverse().find((obj) => {
-          const anchor = isoPoint(obj.x, obj.y, 0);
-          const width = Math.max(48, obj.width * 0.55), height = Math.max(42, obj.height * 0.55);
-          return screen.x >= anchor.x - width && screen.x <= anchor.x + width && screen.y >= anchor.y - height && screen.y <= anchor.y + 24;
-        }) || activeDefaultObjects().find((obj) => obj.id === 'default-glass-walls');
+        const id = AHQGame.objectAt(screen.x, screen.y);
+        return getObjectLayout(currentFloorId).find((obj) => obj.id === id) || hitDefaultObject(e);
       }
       function isEditableDefaultObject(obj) { return !!obj && obj.id?.startsWith('default-'); }
       function persistDefaultObject(obj, patch) {
@@ -6330,6 +6287,8 @@
         state.objectEditMode = !state.objectEditMode;
         if (els.btnObjectEditMode) els.btnObjectEditMode.textContent = `✥ Edit Objects: ${state.objectEditMode ? 'ON' : 'OFF'}`;
         canvas.style.cursor = state.objectEditMode ? 'crosshair' : 'pointer';
+        document.getElementById('objectTools')?.classList.toggle('collapsed', !state.objectEditMode);
+        if (!state.objectEditMode) { state.selectedObjectId = null; state.hoveredObjectId = null; state.placementObjectType = null; }
         showToast(state.objectEditMode ? 'Object edit mode: click objects to select and drag to move.' : 'Agent mode: click the floor to move the selected agent.');
       }
       els.btnObjectEditMode?.addEventListener('click', toggleObjectEditMode);
@@ -6372,7 +6331,7 @@
         // Snap to 48px grid units for precise placement
         const snap = 48;
         obj.x = Math.max(18, Math.min(WORLD_W - 18, Math.round((p.x + state.objectDrag.dx) / snap) * snap));
-        obj.y = Math.max(100, Math.min(WORLD_H - 20, Math.round((p.y + state.objectDrag.dy) / snap) * snap));
+        obj.y = Math.max(18, Math.min(WORLD_H - 18, Math.round((p.y + state.objectDrag.dy) / snap) * snap));
         if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { x:obj.x, y:obj.y });
       });
       canvas.addEventListener('pointerup', () => {
@@ -6383,7 +6342,7 @@
         if (e.key.toLowerCase() !== 'r' || !state.selectedObjectId) return;
         const obj = getObjectLayout(currentFloorId).find((item) => item.id === state.selectedObjectId) || getDefaultObject(state.selectedObjectId);
         if (!obj) return;
-        obj.rotation = ((obj.rotation || 0) + 1) % 4;
+        obj.rotation = ((obj.rotation || 0) + 90) % 360;
         if (isEditableDefaultObject(obj)) persistDefaultObject(obj, { rotation:obj.rotation }); else saveObjectLayout();
         showToast('Object rotated 90°');
       });
@@ -6434,9 +6393,9 @@
           return;
         }
         const specs = [
-          ['desk', 150, 420], ['chair', 150, 475], ['monitor', 150, 400],
-          ['plant', 250, 100], ['cooler', 584, 580], ['tower', 760, 410],
-          ['cabinet', 680, 180], ['lamp', 470, 355], ['mug', 470, 355]
+          ['desk', 384, 384], ['chair', 384, 432], ['monitor', 576, 384],
+          ['plant', 288, 48], ['cooler', 1008, 528], ['tower', 816, 96],
+          ['cabinet', 672, 48], ['lamp', 528, 480], ['mug', 624, 480]
         ];
         const converted = specs.map(([type, x, y], index) => {
           const meta = OBJECT_CATALOG.find((item) => item.type === type);
@@ -6450,20 +6409,46 @@
       });
       renderObjectInventory();
 
+      // Game camera: wheel to zoom, drag empty floor to pan, press 0 to reset.
+      let panDrag = null, suppressClick = false;
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect(), k = canvas.width / rect.width;
+        AHQGame.zoomAt((e.clientX - rect.left) * k, (e.clientY - rect.top) * k, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+      }, { passive: false });
+      canvas.addEventListener('pointerdown', (e) => {
+        suppressClick = false;
+        if (state.objectDrag || state.placementObjectType) return;
+        panDrag = { x: e.clientX, y: e.clientY, panX: AHQGame.view.panX, panY: AHQGame.view.panY };
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!panDrag || state.objectDrag) return;
+        const dx = e.clientX - panDrag.x, dy = e.clientY - panDrag.y;
+        if (!suppressClick && Math.hypot(dx, dy) < 6) return;
+        suppressClick = true;
+        const k = canvas.width / canvas.getBoundingClientRect().width;
+        AHQGame.view.panX = panDrag.panX + dx * k;
+        AHQGame.view.panY = panDrag.panY + dy * k;
+      });
+      window.addEventListener('pointerup', () => { panDrag = null; });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === '0' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) AHQGame.resetCamera();
+      });
+
       // Canvas Click Handler
       canvas.addEventListener('click', (e) => {
+        if (suppressClick) { suppressClick = false; return; }
         if (state.objectEditMode && !state.placementObjectType) return;
-        const rect = canvas.getBoundingClientRect();
-        let cx = (e.clientX - rect.left) * (WORLD_W / rect.width);
-        let cy = (e.clientY - rect.top) * (WORLD_H / rect.height);
+        const screen = canvasScreenPoint(e);
+        let { x: cx, y: cy } = canvasWorldPoint(e);
 
         if (state.placementObjectType) {
-          const point = state.camera.iso ? PA.unproject(cx, cy) : { x: cx, y: cy };
+          const point = { x: cx, y: cy };
           const meta = OBJECT_CATALOG.find((item) => item.type === state.placementObjectType);
           if (meta) {
             const snap = 48;
             const targetX = Math.max(18, Math.min(WORLD_W - 18, Math.round(point.x / snap) * snap));
-            const targetY = Math.max(100, Math.min(WORLD_H - 20, Math.round(point.y / snap) * snap));
+            const targetY = Math.max(18, Math.min(WORLD_H - 18, Math.round(point.y / snap) * snap));
             getObjectLayout(currentFloorId).push({ id: `${currentFloorId}-${meta.type}-${Date.now()}`, type: meta.type, x: targetX, y: targetY, rotation: 0, width: meta.width, height: meta.height });
             saveObjectLayout(); state.placementObjectType = null; canvas.style.cursor = 'pointer'; renderObjectInventory();
             showToast(`${meta.label} placed on floor grid.`);
@@ -6493,23 +6478,7 @@
         }
 
         // 1. Clicked on an Agent?
-        let hitAgent;
-        if (state.camera.iso) {
-          const sx = cx, sy = cy;
-          hitAgent = [...state.agents]
-            .sort((a, b) => PA.depth(a.x, a.y) - PA.depth(b.x, b.y))
-            .reverse()
-            .find((a) => {
-              const b = isoPoint(a.x, a.y, 0);
-              return Math.abs(sx - b.x) < 26 && sy >= b.y - 92 && sy <= b.y + 14;
-            });
-          const wp = PA.unproject(sx, sy);
-          cx = wp.x; cy = wp.y;
-        } else {
-          hitAgent = [...state.agents]
-            .reverse()
-            .find((a) => Math.abs(cx - a.x) < 27 && cy >= a.y - 84 && cy <= a.y + 26);
-        }
+        const hitAgent = AHQGame.agentAt(screen.x, screen.y);
 
         if (hitAgent) {
           state.selectedAgentId = hitAgent.id;
@@ -6520,38 +6489,40 @@
         const sel = getSelectedAgent();
         if (!sel || state.isMissionRunning) return;
 
+        const zone = AHQGame.zoneAt(cx, cy);
+
         // 2. Clicked on Espresso Bar / Water Cooler?
-        if (cx >= 18 && cx <= 230 && cy >= 62 && cy <= 185) {
+        if (zone === 'coffee') {
           sfx.blip();
-          moveAgent(sel, 130, 188, 'coffee', 'Espresso run! ☕');
+          moveAgent(sel, WAYPOINTS.coffeeSpots[0].x, WAYPOINTS.coffeeSpots[0].y, 'coffee', 'Espresso run! ☕');
           addComm('User', `Sent ${sel.name} to the Espresso & Snack Bar.`);
           updateTelemetryAndHud();
           return;
         }
 
         // 3. Clicked on Whiteboard?
-        if (cx >= 336 && cx <= 570 && cy >= 12 && cy <= 115) {
+        if (zone === 'whiteboard') {
           sfx.blip();
-          moveAgent(sel, WAYPOINTS.whiteboard.x, WAYPOINTS.whiteboard.y + 34, 'meeting', 'Mapping architecture 💡');
+          moveAgent(sel, WAYPOINTS.whiteboard.x, WAYPOINTS.whiteboard.y, 'meeting', 'Mapping architecture 💡');
           addComm('User', `Sent ${sel.name} to the War Room Whiteboard.`);
           updateTelemetryAndHud();
           return;
         }
 
         // 4. Clicked on Retro Arcade Cabinet?
-        if (cx >= 815 && cx <= 875 && cy >= 390 && cy <= 480) {
+        if (zone === 'arcade') {
           sfx.blip();
-          moveAgent(sel, WAYPOINTS.loungeArcade.x - 18, WAYPOINTS.loungeArcade.y + 10, 'idle', 'High score! 🕹️');
-          spawnEmote(845, 390, '+1UP', '#22c55e');
+          moveAgent(sel, WAYPOINTS.loungeArcade.x, WAYPOINTS.loungeArcade.y, 'idle', 'High score! 🕹️');
+          spawnEmote(40, 480, '+1UP', '#22c55e');
           addComm('User', `${sel.name} took a quick break at the Retro Arcade!`);
           updateTelemetryAndHud();
           return;
         }
 
         // 5. Clicked on Server Room racks?
-        if (cx >= 700 && cx <= 1090 && cy >= 296 && cy <= 430) {
+        if (zone === 'server') {
           sfx.blip();
-          moveAgent(sel, 760 + Math.random() * 260, 440, 'idle', 'Checking node health 🖥️');
+          moveAgent(sel, 800 + Math.random() * 190, WAYPOINTS.serverRoom.y, 'idle', 'Checking node health 🖥️');
           spawnEmote(cx, cy, 'PING', '#a78bfa');
           addComm('User', `Sent ${sel.name} to the R&D Server Room.`);
           updateTelemetryAndHud();
@@ -6559,16 +6530,16 @@
         }
 
         // 6. Clicked on Executive Conference Table?
-        if (cx >= 1100 && cx <= 1380 && cy >= 330 && cy <= 480) {
+        if (zone === 'meeting') {
           sfx.blip();
-          moveAgent(sel, 1180 + Math.random() * 140, 470, 'meeting', 'War room sync 📊');
+          moveAgent(sel, 420 + Math.random() * 120, WAYPOINTS.standupSpots[3].y, 'meeting', 'War room sync 📊');
           addComm('User', `Sent ${sel.name} to the Executive War Room.`);
           updateTelemetryAndHud();
           return;
         }
 
         // 7. Walk selected agent to clicked floor point
-        if (cy > 100 && cy < WORLD_H - 20) {
+        if (cx > 0 && cx < WORLD_W && cy > 0 && cy < WORLD_H) {
           sfx.blip();
           moveAgent(sel, cx, cy, 'idle', 'On my way!');
           updateTelemetryAndHud();
@@ -6841,7 +6812,7 @@
         pg.addColorStop(0, 'rgba(56,189,248,0.16)'); pg.addColorStop(1, 'rgba(56,189,248,0)');
         pCtx.fillStyle = pg; pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
         PA.contactShadow(pCtx, 96, 200, 44, 13, 0.55);
-        PA.drawAgentSprite(pCtx, dummyAgent, 96, 200, performance.now(), 'down', 3, { seated: false });
+        AHQGame.drawCharacter(pCtx, dummyAgent, 96, 200, { now: performance.now(), scale: 2 });
         pCtx.restore();
       }
 

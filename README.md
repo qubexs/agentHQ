@@ -32,6 +32,12 @@ AgentHQ is a retro-inspired, high-density **32-bit pixel-art multi-agent office 
 
 ---
 
+### Office view controls
+- Mouse wheel zooms, dragging pans, `0` resets the camera.
+- Click an agent to chat; click the floor or a room feature to send the selected agent there.
+- **Edit Objects** opens the furniture editor; `R` rotates the selected object by 90°.
+- The room, furniture, characters and walking routes are all defined in `apps/web/game.js`.
+
 ## 🛠️ Tech Stack
 
 - **Frontend**: Single-file responsive 32-bit pixel canvas engine (`apps/web/index.html`) featuring retro audio synthesizer effects (`sfx`), dynamic Y-sorting for depth overlap, and real-time WebSocket bridge.
