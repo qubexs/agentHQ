@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AgentHQ — Object & Default Preset Editor</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
+  <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #080c16;
+      --bg-card: #0f172a;
+      --border-color: #1e293b;
+      --border-strong: #334155;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.2);
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --font-sans: 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg-base); color: var(--text-main); font-family: var(--font-sans); min-height: 100vh; display: flex; flex-direction: column; }
+    header { background: var(--bg-card); border-bottom: 1px solid var(--border-color); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge { width: 36px; height: 36px; background: linear-gradient(135deg, #38bdf8, #2563eb); border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-family: var(--font-mono); font-size: 14px; color: #fff; }
+    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+    .brand-sub { font: 11px var(--font-mono); color: var(--text-sub); }
+    main { max-width: 1200px; width: 100%; margin: 24px auto; padding: 0 20px; flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+    .panel { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .panel-title { font: 700 13px var(--font-mono); color: var(--accent); letter-spacing: 0.05em; display: flex; align-items: center; justify-content: space-between; }
+    .object-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; max-height: 620px; overflow-y: auto; padding-right: 4px; }
+    .object-card { background: #0b1120; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; transition: border-color .2s; cursor: pointer; }
+    .object-card:hover, .object-card.active { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+    .form-label { font: 11px var(--font-mono); color: var(--text-sub); display: flex; flex-direction: column; gap: 4px; }
+    .form-input, .form-select { background: #080c16; border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px 10px; color: var(--text-main); font: 12px var(--font-mono); width: 100%; outline: none; }
+    .form-input:focus, .form-select:focus { border-color: var(--accent); }
+    .btn { background: #1e293b; border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px 14px; color: var(--text-main); font: 600 11px var(--font-mono); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s, border-color .2s; }
+    .btn:hover { background: #334155; border-color: var(--accent); }
+    .btn-primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-rose { background: #9f1239; border-color: #f43f5e; color: #fff; }
+    .btn-rose:hover { background: #be123c; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; border: 1px solid var(--accent); color: var(--text-main); padding: 10px 18px; border-radius: 8px; font: 12px var(--font-mono); box-shadow: 0 10px 25px rgba(0,0,0,0.5); transform: translateY(100px); opacity: 0; transition: all .3s cubic-bezier(0.16, 1, 0.3, 1); z-index: 9999; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">HQ</div>
+      <div>
+        <div class="brand-title">Agent<span>HQ</span> Object &amp; Default Preset Editor</div>
+        <div class="brand-sub">Standalone Studio Configurator — /editor</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a href="/" class="btn" style="text-decoration:none;">← Return to Studio</a>
+      <button id="btnSaveAll" class="btn btn-primary">💾 Save All Configurations</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="panel">
+      <div class="panel-title">
+        <span>📦 OBJECT CATALOG DEFINITIONS</span>
+        <span id="catalogCount" style="color:var(--text-sub);font-weight:400;">15 assets</span>
+      </div>
+      <div id="catalogGrid" class="object-grid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">⚙️ SELECTED OBJECT PARAMETERS</div>
+      <div id="selectedEditor" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="text-align:center;padding:40px 20px;color:var(--text-sub);font:11px var(--font-mono);">Select an object asset on the left to edit its default dimensions, model path, and preview settings.</div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast">Configuration saved successfully!</div>
+
+  <script>
+    const OBJECT_CATALOG = [
+      { type:'desk', label:'Desk', model:'/asset/objects/Desk/Desk_Outline.glb', file:'Tiles/Furniture/office_furniture_desk_straight_01.png', width:96, height:62, scale:1, rotation:0 },
+      { type:'chair', label:'Office Chair', model:'/asset/objects/Office_Chair_Blue/Office_Chair_Blue_Outline.glb', file:'Tiles/Furniture/office_furniture_chair_task_01.png', width:48, height:72, scale:1, rotation:0 },
+      { type:'plant', label:'Tall Plant', model:'/asset/objects/Plant_Tall/Plant_Tall_Outline.glb', file:'Tiles/Decor/office_decor_plant_broadleaf_01.png', width:54, height:82, scale:1, rotation:0 },
+      { type:'monitor', label:'CRT Monitor', model:'/asset/objects/CRT_Monitor/CRT_Monitor_Outline.glb', file:'Tiles/Electronics/office_electronics_monitor_single_off_01.png', width:45, height:42, scale:1, rotation:0 },
+      { type:'tower', label:'Computer Tower', model:'/asset/objects/Computer_Tower/Computer_Tower_Outline.glb', file:'Tiles/Electronics/office_electronics_computer_tower_01.png', width:42, height:58, scale:1, rotation:0 },
+      { type:'lamp', label:'Desk Lamp', model:'/asset/objects/Desk_Lamp/Desk_Lamp_Outline.glb', file:'Tiles/Electronics/office_electronics_lamp_desk_01.png', width:36, height:54, scale:1, rotation:0 },
+      { type:'phone', label:'Desk Phone', model:'/asset/objects/Desk_Phone/Desk_Phone_Outline.glb', file:'Tiles/Props/office_props_organizer_desk_01.png', width:32, height:30, scale:1, rotation:0 },
+      { type:'cabinet', label:'Filing Cabinet', model:'/asset/objects/Filing_Cabinet/Filing_Cabinet_Outline.glb', file:'Tiles/Furniture/office_furniture_cabinet_filing_tall_01.png', width:48, height:80, scale:1, rotation:0 },
+      { type:'keyboard', label:'Keyboard', model:'/asset/objects/Keyboard/Keyboard_Outline.glb', file:'Tiles/Electronics/office_electronics_laptop_closed_01.png', width:42, height:20, scale:1, rotation:0 },
+      { type:'mouse', label:'Mouse', model:'/asset/objects/Mouse/Mouse_Outline.glb', file:'Tiles/Props/office_props_usb_drive_01.png', width:18, height:16, scale:1, rotation:0 },
+      { type:'mug', label:'Mug', model:'/asset/objects/Mug/Mug_Outline.glb', file:'Tiles/Props/office_props_mug_01.png', width:20, height:22, scale:1, rotation:0 },
+      { type:'paper', label:'Paper Stack', model:'/asset/objects/Paper_Stack/Paper_Stack_Outline.glb', file:'Tiles/Props/office_props_papers_stack_01.png', width:24, height:18, scale:1, rotation:0 },
+      { type:'bin', label:'Trash Bin', model:'/asset/objects/Trash_Bin/Trash_Bin_Outline.glb', file:'Tiles/Decor/office_decor_bin_waste_01.png', width:28, height:38, scale:1, rotation:0 },
+      { type:'clock', label:'Wall Clock', model:'/asset/objects/Wall_Clock/Wall_Clock_Outline.glb', file:'Tiles/Electronics/office_electronics_clock_wall_01.png', width:32, height:32, scale:1, rotation:0 },
+      { type:'cooler', label:'Water Cooler', model:'/asset/objects/Water_Cooler/Water_Cooler_Outline.glb', file:'Tiles/Decor/office_decor_refrigerator_compact_01.png', width:42, height:70, scale:1, rotation:0 }
+    ];
+
+    let currentCatalog = JSON.parse(JSON.stringify(OBJECT_CATALOG));
+    try {
+      const saved = localStorage.getItem('agenthq_standalone_editor_catalog');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        currentCatalog = currentCatalog.map(item => {
+          const found = parsed.find(p => p.type === item.type);
+          return found ? { ...item, ...found } : item;
+        });
+      }
+    } catch(e) {}
+
+    let selectedType = currentCatalog[0].type;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById('catalogGrid');
+      grid.innerHTML = currentCatalog.map(item => `
+        <div class="object-card ${selectedType === item.type ? 'active' : ''}" data-select="${item.type}">
+          <div style="height:110px;background:#050912;border-radius:6px;display:grid;place-items:center;overflow:hidden;">
+            <model-viewer src="${item.model}" camera-controls interaction-prompt="none" shadow-intensity=".6" style="width:100%;height:110px;"></model-viewer>
+          </div>
+          <div style="font:700 12px var(--font-sans);color:#f8fafc;margin-top:2px;">${item.label}</div>
+          <div style="display:flex;justify-content:space-between;font:10px var(--font-mono);color:var(--text-sub);">
+            <span>Type: ${item.type}</span>
+            <span>Size: ${item.width}×${item.height}px</span>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('[data-select]').forEach(card => {
+        card.addEventListener('click', () => {
+          selectedType = card.dataset.select;
+          renderCatalog();
+          renderSelectedEditor();
+        });
+      });
+    }
+
+    function renderSelectedEditor() {
+      const pane = document.getElementById('selectedEditor');
+      const item = currentCatalog.find(i => i.type === selectedType);
+      if (!item) return;
+
+      pane.innerHTML = `
+        <div style="background:#050912;border-radius:8px;padding:8px;text-align:center;margin-bottom:6px;">
+          <model-viewer src="${item.model}" camera-controls auto-rotate camera-orbit="45deg 55deg 2.5m" shadow-intensity="1" style="width:100%;height:180px;"></model-viewer>
+          <div style="font:700 12px var(--font-sans);color:#f8fafc;margin-top:6px;">${item.label}</div>
+        </div>
+        <label class="form-label">
+          Object Label Name
+          <input id="editLabel" class="form-input" type="text" value="${item.label}" />
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label class="form-label">
+            Default Width (px)
+            <input id="editWidth" class="form-input" type="number" value="${item.width}" min="10" max="400" />
+          </label>
+          <label class="form-label">
+            Default Height (px)
+            <input id="editHeight" class="form-input" type="number" value="${item.height}" min="10" max="400" />
+          </label>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label class="form-label">
+            Model Scale
+            <input id="editScale" class="form-input" type="number" value="${item.scale}" min="0.05" max="10" step="0.05" />
+          </label>
+          <label class="form-label">
+            Default Rotation (°)
+            <input id="editRotation" class="form-input" type="number" value="${item.rotation}" min="0" max="360" step="15" />
+          </label>
+        </div>
+        <label class="form-label">
+          GLB Model Path
+          <input id="editModel" class="form-input" type="text" value="${item.model}" />
+        </label>
+        <button id="btnApplyChanges" class="btn btn-primary" style="margin-top:6px;">Apply Asset Changes</button>
+      `;
+
+      document.getElementById('btnApplyChanges').addEventListener('click', () => {
+        item.label = document.getElementById('editLabel').value.trim() || item.label;
+        item.width = Number(document.getElementById('editWidth').value) || item.width;
+        item.height = Number(document.getElementById('editHeight').value) || item.height;
+        item.scale = Number(document.getElementById('editScale').value) || item.scale;
+        item.rotation = Number(document.getElementById('editRotation').value) || item.rotation;
+        item.model = document.getElementById('editModel').value.trim() || item.model;
+
+        renderCatalog();
+        renderSelectedEditor();
+        showToast(`Updated parameters for ${item.label}!`);
+      });
+    }
+
+    document.getElementById('btnSaveAll').addEventListener('click', () => {
+      localStorage.setItem('agenthq_standalone_editor_catalog', JSON.stringify(currentCatalog));
+      // Also sync to custom object meta used by the main studio
+      const customMeta = {};
+      currentCatalog.forEach(c => {
+        customMeta[c.type] = { width: c.width, height: c.height, scale: c.scale, rotation: c.rotation };
+      });
+      localStorage.setItem('agenthq_custom_object_meta', JSON.stringify(customMeta));
+      showToast('All configurations saved & synchronized with AgentHQ Studio!');
+    });
+
+    renderCatalog();
+    renderSelectedEditor();
+  </script>
+</body>
+</html>
