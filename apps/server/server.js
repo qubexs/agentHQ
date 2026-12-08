@@ -19,6 +19,11 @@ repo.seed();
 const fastify = Fastify({ logger: true });
 await fastify.register(cors, { origin: true });
 
+await fastify.register(fastifyStatic, {
+  root: path.join(__dirname, '../web'),
+  prefix: '/'
+});
+
 fastify.get('/editor', async (req, reply) => {
   return reply.sendFile('editor.html');
 });
