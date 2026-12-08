@@ -5869,9 +5869,9 @@
             const baseP = isoPoint(x, y, 0);
             ctx.save();
             ctx.translate(baseP.x - p.x, baseP.y - p.y);
-            ctx.scale(1, 0.42);
-            ctx.fillStyle = 'rgba(0,0,0,0.40)';
-            ctx.beginPath(); ctx.arc(0, 0, Math.max(14, width * 0.38), 0, Math.PI * 2); ctx.fill();
+            ctx.scale(1, 0.35);
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(16, width * 0.42), 0, Math.PI * 2); ctx.fill();
             ctx.restore();
 
             ctx.drawImage(entry.image, Math.round(-width / 2), Math.round(-height), width, height);
