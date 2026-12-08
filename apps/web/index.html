@@ -1447,6 +1447,7 @@
           <div class="object-tools-title">▦ FLOOR OBJECTS <span id="objectFloorLabel">FLOOR 01</span></div>
           <button id="btnObjectEditMode" class="btn btn-sm btn-amber-soft" type="button">✥ Edit Objects: ON</button>
           <button id="btnOpenObjectLibrary" class="btn btn-sm btn-cyan-soft" type="button">▦ Object Library</button>
+          <button id="btnOpenObjectEditor" class="btn btn-sm btn-purple-soft" type="button" style="margin-top:4px;width:100%;">⚙️ Object &amp; Default Editor</button>
           <div id="objectInventory" class="object-inventory"></div>
           <div class="object-tools-help">Double-click an object to select · drag to move · R to rotate · Store to inventory</div>
           <button id="btnStoreObject" class="btn btn-sm btn-rose-soft" disabled>▣ Store Selected</button>
@@ -1748,6 +1749,23 @@
       <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;"><input id="objectLibrarySearch" class="form-input" placeholder="Search desks, plants, monitors..." /><span id="objectLibraryCount" style="font:10px var(--font-mono);color:#64748b;white-space:nowrap;"></span></div>
       <div id="objectLibraryGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;max-height:430px;overflow:auto;"></div>
       <div style="color:#64748b;font:10px var(--font-mono);margin-top:10px;">Click an object to preview it. Use “Place on Floor” to add it to the active floor.</div>
+    </div>
+  </div>
+
+  <!-- Object & Default Config Modal -->
+  <div id="objectEditorModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:640px;">
+      <div class="modal-header">
+        <span class="modal-title">⚙️ OBJECT CATALOG &amp; DEFAULT PRESET EDITOR</span>
+        <button id="btnCloseObjectEditor" class="btn btn-sm">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;max-height:420px;overflow-y:auto;padding-right:4px;" id="objectEditorList">
+        <!-- Dynamically populated object config rows -->
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button id="btnResetObjectDefaults" type="button" class="btn btn-sm btn-rose-soft">Reset Factory Defaults</button>
+        <button id="btnSaveObjectEditor" type="button" class="btn btn-primary btn-sm">Save &amp; Apply All</button>
+      </div>
     </div>
   </div>
 
@@ -2613,6 +2631,12 @@
         objectLibraryCount: document.getElementById('objectLibraryCount'),
         studio3DModal: document.getElementById('studio3DModal'),
         btnClose3DStudio: document.getElementById('btnClose3DStudio'),
+        objectEditorModal: document.getElementById('objectEditorModal'),
+        btnCloseObjectEditor: document.getElementById('btnCloseObjectEditor'),
+        btnOpenObjectEditor: document.getElementById('btnOpenObjectEditor'),
+        objectEditorList: document.getElementById('objectEditorList'),
+        btnSaveObjectEditor: document.getElementById('btnSaveObjectEditor'),
+        btnResetObjectDefaults: document.getElementById('btnResetObjectDefaults'),
         model3DViewer: document.getElementById('model3DViewer'),
         model3DFile: document.getElementById('model3DFile'),
         model3DScale: document.getElementById('model3DScale'),
@@ -6974,7 +6998,68 @@
           showToast(`Selected ${OBJECT_CATALOG.find((x) => x.type === state.placementObjectType)?.label || 'object'} — click the floor to place it.`);
         }));
       }
-      els.btnOpenObjectLibrary?.addEventListener('click', () => { renderObjectLibrary(); els.objectLibraryModal.classList.add('open'); });
+      // Object & Default Config Editor Modal Logic
+      function renderObjectEditorList() {
+        if (!els.objectEditorList) return;
+        const customMeta = JSON.parse(localStorage.getItem('agenthq_custom_object_meta') || '{}');
+        els.objectEditorList.innerHTML = OBJECT_CATALOG.map((obj, idx) => {
+          const cfg = customMeta[obj.type] || {};
+          const w = cfg.width !== undefined ? cfg.width : obj.width;
+          const h = cfg.height !== undefined ? cfg.height : obj.height;
+          return `<div style="background:#0f172a;border:1px solid #233048;border-radius:8px;padding:10px;display:grid;grid-template-columns:140px 1fr 1fr;gap:10px;align-items:center;">
+            <div>
+              <div style="color:#f8fafc;font:700 11px var(--font-mono);">${obj.label}</div>
+              <div style="color:#64748b;font:9px var(--font-mono);">${obj.type}</div>
+            </div>
+            <label class="form-label" style="font:9px var(--font-mono);margin:0;">Default Width<input class="form-input" type="number" data-edit-type="${obj.type}" data-edit-field="width" value="${w}" min="10" max="400" step="2" style="font:10px var(--font-mono);padding:2px 6px;height:26px;" /></label>
+            <label class="form-label" style="font:9px var(--font-mono);margin:0;">Default Height<input class="form-input" type="number" data-edit-type="${obj.type}" data-edit-field="height" value="${h}" min="10" max="400" step="2" style="font:10px var(--font-mono);padding:2px 6px;height:26px;" /></label>
+          </div>`;
+        }).join('');
+      }
+
+      els.btnOpenObjectEditor?.addEventListener('click', () => { renderObjectEditorList(); els.objectEditorModal.classList.add('open'); });
+      els.btnCloseObjectEditor?.addEventListener('click', () => els.objectEditorModal.classList.remove('open'));
+      els.btnResetObjectDefaults?.addEventListener('click', () => {
+        localStorage.removeItem('agenthq_custom_object_meta');
+        renderObjectEditorList();
+        showToast('Reset all object default dimensions to factory settings.');
+      });
+      els.btnSaveObjectEditor?.addEventListener('click', () => {
+        if (!els.objectEditorList) return;
+        const customMeta = JSON.parse(localStorage.getItem('agenthq_custom_object_meta') || '{}');
+        els.objectEditorList.querySelectorAll('[data-edit-type]').forEach((input) => {
+          const type = input.dataset.editType;
+          const field = input.dataset.editField;
+          const val = Number(input.value);
+          if (!customMeta[type]) {
+            const base = OBJECT_CATALOG.find((o) => o.type === type);
+            customMeta[type] = { width: base.width, height: base.height };
+          }
+          if (!isNaN(val)) customMeta[type][field] = val;
+        });
+        localStorage.setItem('agenthq_custom_object_meta', JSON.stringify(customMeta));
+        // Apply immediately to catalog in memory
+        OBJECT_CATALOG.forEach((obj) => {
+          if (customMeta[obj.type]) {
+            obj.width = customMeta[obj.type].width;
+            obj.height = customMeta[obj.type].height;
+          }
+        });
+        els.objectEditorModal.classList.remove('open');
+        sfx.fanfare();
+        showToast('Saved and applied new default object dimensions across the studio!');
+      });
+
+      // Initialize loaded custom object dimensions on boot
+      try {
+        const customMeta = JSON.parse(localStorage.getItem('agenthq_custom_object_meta') || '{}');
+        OBJECT_CATALOG.forEach((obj) => {
+          if (customMeta[obj.type]) {
+            obj.width = customMeta[obj.type].width;
+            obj.height = customMeta[obj.type].height;
+          }
+        });
+      } catch(e) {}
       els.btnCloseObjectLibrary?.addEventListener('click', () => els.objectLibraryModal.classList.remove('open'));
       els.objectLibrarySearch?.addEventListener('input', (e) => renderObjectLibrary(e.target.value));
 
