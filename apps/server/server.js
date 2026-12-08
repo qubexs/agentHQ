@@ -25,7 +25,7 @@ await fastify.register(fastifyStatic, {
 });
 
 fastify.get('/editor', async (req, reply) => {
-  return reply.sendFile('editor.html');
+  return reply.type('text/html').send(fs.readFileSync(path.join(__dirname, '../web/editor.html'), 'utf8'));
 });
 
 const AgentBody = z.object({
