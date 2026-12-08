@@ -6,7 +6,7 @@ import { z } from 'zod';
 import * as repo from './db.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
+import fs from 'fs';
 
 dotenv.config();
 
