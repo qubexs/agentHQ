@@ -838,9 +838,14 @@
       const lift = (seat ? 8 : 0) - (ag.jumpOffset || 0);
       if (!seat) { ctx.fillStyle = 'rgba(20,16,30,0.28)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, 17, 8, 0, 0, Math.PI * 2); ctx.fill(); }
       let top;
-      const img = opts.sprite && opts.sprite(ag);
+      // 3D GLB character renderer (Three.js) takes priority. It has its own
+      // behaviour animations per pose and falls back to sprites/vector art.
+      let img = null;
+      try { img = window.AHQ3D && window.AHQ3D.ready ? window.AHQ3D.frame(ag, look) : null; } catch (e) { img = null; }
+      const is3d = !!img;
+      if (!img) img = opts.sprite && opts.sprite(ag, look);
       if (img) {
-        const h = 96, w = h * (img.width / (img.height || 1));
+        const h = is3d ? 108 : 96, w = h * (img.width / (img.height || 1));
         ctx.drawImage(img, base.x - w / 2, base.y - h - lift, w, h);
         top = base.y - h - lift;
       } else {
