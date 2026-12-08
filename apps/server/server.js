@@ -44,6 +44,8 @@ const AgentBody = z.object({
   accessory: z.string().max(24).nullish(),
   deskId: z.number().int().min(0).max(15).nullish(),
   personaPrompt: z.string().max(8000).nullish(),
+  look: z.string().max(24).nullish(),
+  sprite: z.string().max(200).nullish(),
   floorId: z.string().max(40).optional().default('main')
 });
 const MissionBody = z.object({ id: z.string().min(1).max(64), prompt: z.string().min(1).max(4000), floorId: z.string().optional() });

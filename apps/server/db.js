@@ -76,6 +76,11 @@ const migrations = [
       db.prepare("INSERT OR IGNORE INTO missions (id, prompt, status) VALUES ('legacy', 'Imported from earlier version', 'complete')").run();
       db.prepare("UPDATE artifacts SET missionId = 'legacy' WHERE missionId IS NULL OR missionId NOT IN (SELECT id FROM missions)").run();
     }
+  },
+  // v3 — chosen character and custom sprite file
+  () => {
+    if (!hasColumn('agents', 'look')) db.exec('ALTER TABLE agents ADD COLUMN look TEXT');
+    if (!hasColumn('agents', 'sprite')) db.exec('ALTER TABLE agents ADD COLUMN sprite TEXT');
   }
 ];
 
@@ -107,7 +112,7 @@ export function tx(fn) {
 const AGENT_COLS = [
   'id', 'name', 'role', 'specialty', 'specialtyLabel', 'specialtyPrompt', 'primaryColor',
   'secondaryColor', 'skinColor', 'hairColor', 'monitorColor', 'accessory', 'deskId',
-  'personaPrompt', 'floorId'
+  'personaPrompt', 'floorId', 'look', 'sprite'
 ];
 
 const DEFAULT_AGENTS = [
