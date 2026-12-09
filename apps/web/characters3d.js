@@ -366,6 +366,17 @@ function getModel(ag) {
           const bb2 = new THREE.Box3().setFromObject(obj);
           obj.position.y -= bb2.min.y;
           root.add(obj);
+
+          // If the GLB has embedded animation clips (e.g. Mixamo rig), set up a mixer
+          const animations = gltf.animations || [];
+          if (animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(obj);
+            const clip = animations[0]; // pick first clip (idle/walk)
+            const action = mixer.clipAction(clip);
+            action.play();
+            root.userData.mixer = mixer;
+          }
+
           resolve(root);
         }, undefined, () => resolve(null));
       }));
@@ -401,7 +412,21 @@ function frame(ag, look) {
   model.rotation.y = baseYaw + sideYaw * (pose === 'walk' ? 1 : 0.55);
 
   const parts = model.userData.parts;
-  if (parts) applyPose(parts, pose, bucket * 0.105, model.userData.seed || 0);
+  if (parts) {
+    applyPose(parts, pose, bucket * 0.105, model.userData.seed || 0);
+  } else if (model.userData.mixer) {
+    // Advance built-in animation mixer based on elapsed time / pose
+    const mixer = model.userData.mixer;
+    const dt = pose === 'walk' ? 0.035 : (pose === 'type' ? 0.02 : 0.012);
+    mixer.update(dt);
+    if (pose === 'walk') {
+      model.position.y = Math.abs(Math.sin(now * 0.015)) * 0.04;
+      model.rotation.z = Math.sin(now * 0.015) * 0.03;
+    } else {
+      model.position.y = 0;
+      model.rotation.z = 0;
+    }
+  }
 
   scene.add(model);
   renderer.render(scene, camera);
