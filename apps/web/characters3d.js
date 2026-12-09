@@ -348,7 +348,10 @@ function getModel(ag) {
 
   // A real supplied GLB/GLTF sprite wins over the procedural body.
   if (ag.sprite && /\.(glb|gltf)(\?.*)?$/i.test(String(ag.sprite))) {
-    const url = String(ag.sprite);
+    const raw = String(ag.sprite).trim();
+    const url = /^(?:https?:)?\/\//i.test(raw) || raw.startsWith('/') || /^asset\//i.test(raw)
+      ? raw
+      : 'asset/agents/' + raw;
     if (!gltfCache.has(url)) {
       gltfCache.set(url, new Promise((resolve) => {
         gltfLoader.load(url, (gltf) => {
@@ -397,7 +400,8 @@ function frame(ag, look) {
   const sideYaw = flip ? -0.55 : 0.55;
   model.rotation.y = baseYaw + sideYaw * (pose === 'walk' ? 1 : 0.55);
 
-  applyPose(model.userData.parts || {}, pose, bucket * 0.105, model.userData.seed || 0);
+  const parts = model.userData.parts;
+  if (parts) applyPose(parts, pose, bucket * 0.105, model.userData.seed || 0);
 
   scene.add(model);
   renderer.render(scene, camera);

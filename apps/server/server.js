@@ -185,6 +185,33 @@ fastify.get('/api/stats', async () => repo.getStats());
 
 // Agents
 fastify.get('/api/agents', async (req) => repo.listAgents(req.query?.floorId));
+
+// Character models available on disk. The studio uses this to offer a picker
+// for real GLB/GLTF agents instead of hand-typing a path.
+fastify.get('/api/character-models', async () => {
+  const root = path.join(__dirname, '../web/asset/agents');
+  const out = [];
+  const walk = (dir, rel = '') => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const entry of entries) {
+      const nextRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) { walk(path.join(dir, entry.name), nextRel); continue; }
+      if (!/\.(glb|gltf)$/i.test(entry.name)) continue;
+      const stat = fs.statSync(path.join(dir, entry.name));
+      out.push({
+        name: entry.name.replace(/\.(glb|gltf)$/i, ''),
+        file: entry.name,
+        path: `asset/agents/${nextRel}`,
+        bytes: stat.size
+      });
+    }
+  };
+  walk(root);
+  out.sort((a, b) => a.path.localeCompare(b.path));
+  return out;
+});
+
 fastify.post('/api/agents', async (req, reply) => {
   const body = parse(AgentBody, req, reply); if (!body) return;
   return repo.upsertAgent({ ...body, id: body.id || `agent-${Date.now()}` });

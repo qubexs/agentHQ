@@ -1634,9 +1634,17 @@
         </div>
 
         <div class="form-group">
+          <label class="form-label">3D Character Model (GLB)</label>
+          <select id="hireModel3D" class="form-select">
+            <option value="">— Procedural chibi / custom sprite —</option>
+          </select>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Real 3D characters dropped into <code>apps/web/asset/agents/</code>. The model replaces the chibi and animates in place.</div>
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Sprite Asset (file inside asset/agents/)</label>
           <input id="hireSprite" class="form-input" type="text" placeholder="e.g. claude-1.png or claude-1/sprite.png" />
-          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Drop your own PNG/WebP figurine into <code>apps/web/asset/agents/</code>. Leave empty for procedural chibi.</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Optional PNG/WebP figurine. Choosing a 3D model above fills this automatically.</div>
         </div>
 
         <div class="form-group">
@@ -2596,6 +2604,7 @@
         hireName: document.getElementById('hireName'),
         hireRole: document.getElementById('hireRole'),
         hireSprite: document.getElementById('hireSprite'),
+        hireModel3D: document.getElementById('hireModel3D'),
         hirePrompt: document.getElementById('hirePrompt'),
         hireSpecialty: document.getElementById('hireSpecialty'),
         hireAccessory: document.getElementById('hireAccessory'),
@@ -2718,7 +2727,8 @@
       };
 
       const AGENT_FIELDS = ['name', 'role', 'specialty', 'specialtyLabel', 'specialtyPrompt', 'primaryColor',
-        'secondaryColor', 'skinColor', 'hairColor', 'monitorColor', 'accessory', 'deskId', 'personaPrompt', 'floorId'];
+        'secondaryColor', 'skinColor', 'hairColor', 'monitorColor', 'accessory', 'deskId', 'personaPrompt',
+        'floorId', 'look', 'sprite'];
 
       function persistAgent(ag) {
         const body = {};
@@ -4599,18 +4609,24 @@
       const spriteCache = new Map();
 
       function agentAssetPath(ag) {
-        return ag && ag.sprite ? String(ag.sprite) : '';
+        const raw = ag && ag.sprite ? String(ag.sprite).trim() : '';
+        if (!raw) return '';
+        if (/^(?:https?:)?\/\//i.test(raw) || raw.startsWith('/') || raw.startsWith('data:')) return raw;
+        if (/^asset\//i.test(raw)) return raw;
+        return AGENT_ASSET_DIR + raw;
       }
+
+      const isModelFile = (p) => /\.(glb|gltf)(\?.*)?$/i.test(String(p || ''));
 
       function getAgentSprite(ag) {
         const rel = agentAssetPath(ag);
-        if (!rel) return null;
+        if (!rel || isModelFile(rel)) return null;
         const cached = spriteCache.get(rel);
         if (cached) return cached.loaded ? cached.img : null;
         const entry = { img: new Image(), loaded: false, failed: false };
         entry.img.onload = () => { entry.loaded = true; };
         entry.img.onerror = () => { entry.failed = true; };
-        entry.img.src = AGENT_ASSET_DIR + rel;
+        entry.img.src = rel;
         spriteCache.set(rel, entry);
         return null;
       }
@@ -6780,6 +6796,8 @@
         els.hireAccessory.value = 'glasses';
         els.hireHair.value = '#1e293b';
         els.hireSkin.value = '#fed7aa';
+        els.hireSprite.value = '';
+        if (els.hireModel3D) els.hireModel3D.value = '';
         state.selectedSwatch = '#38bdf8';
         state.selectedMonitor = '#f59e0b';
         els.hireOutfitCustom.value = '#38bdf8';
@@ -6812,6 +6830,11 @@
         els.hireAccessory.value = ag.accessory || 'glasses';
         els.hireHair.value = ag.hairColor || '#1e293b';
         els.hireSkin.value = ag.skinColor || '#fed7aa';
+        els.hireSprite.value = ag.sprite || '';
+        if (els.hireModel3D) {
+          const match = characterModels.find((m) => m.path === ag.sprite);
+          els.hireModel3D.value = match ? match.path : '';
+        }
         state.selectedSwatch = ag.primaryColor || '#38bdf8';
         state.selectedMonitor = ag.monitorColor || '#f59e0b';
         els.hireOutfitCustom.value = state.selectedSwatch;
@@ -6879,7 +6902,20 @@
         pg.addColorStop(0, 'rgba(56,189,248,0.16)'); pg.addColorStop(1, 'rgba(56,189,248,0)');
         pCtx.fillStyle = pg; pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
         PA.contactShadow(pCtx, 96, 200, 44, 13, 0.55);
-        AHQGame.drawCharacter(pCtx, dummyAgent, 96, 200, { now: performance.now(), scale: 2 });
+        const spritePath = (els.hireSprite?.value || '').trim();
+        let drew3d = false;
+        if (isModelFile(spritePath) && window.AHQ3D && window.AHQ3D.ready) {
+          const img3d = window.AHQ3D.frame(
+            { id: 'hire-preview:' + spritePath, sprite: spritePath },
+            { pose: 'idle', now: performance.now() }
+          );
+          if (img3d) {
+            const h = 190, w = h * (img3d.width / (img3d.height || 1));
+            pCtx.drawImage(img3d, 96 - w / 2, 200 - h, w, h);
+            drew3d = true;
+          }
+        }
+        if (!drew3d) AHQGame.drawCharacter(pCtx, dummyAgent, 96, 200, { now: performance.now(), scale: 2 });
         pCtx.restore();
       }
 
@@ -6896,6 +6932,34 @@
       els.hireSkin.innerHTML = SKIN_TONES.map(
         (s) => `<option value="${s.value}">${s.label}</option>`
       ).join('');
+
+      // Real 3D character models found under apps/web/asset/agents/. Loaded
+      // lazily so the studio still works when the backend is offline.
+      let characterModels = [];
+      function renderCharacterModelOptions() {
+        if (!els.hireModel3D) return;
+        const current = els.hireModel3D.value;
+        els.hireModel3D.innerHTML = ['<option value="">— Procedural chibi / custom sprite —</option>']
+          .concat(characterModels.map((m) => `<option value="${m.path}">${m.name}${m.bytes ? ` · ${(m.bytes / 1048576).toFixed(1)} MB` : ''}</option>`))
+          .join('');
+        const wanted = current || els.hireSprite?.value?.trim() || '';
+        if (wanted && characterModels.some((m) => m.path === wanted)) els.hireModel3D.value = wanted;
+      }
+      async function loadCharacterModels() {
+        const list = await api.get('/api/character-models');
+        if (Array.isArray(list)) { characterModels = list; renderCharacterModelOptions(); }
+      }
+      loadCharacterModels();
+
+      els.hireModel3D?.addEventListener('change', (e) => {
+        els.hireSprite.value = e.target.value;
+        updateHirePreview();
+      });
+      els.hireSprite?.addEventListener('input', () => {
+        const v = els.hireSprite.value.trim();
+        if (els.hireModel3D) els.hireModel3D.value = characterModels.some((m) => m.path === v) ? v : '';
+        updateHirePreview();
+      });
 
       els.colorSwatches.innerHTML = SWATCH_COLORS.map(
         (c, i) =>
