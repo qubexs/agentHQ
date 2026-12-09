@@ -29,6 +29,10 @@ fastify.get('/editor', async (req, reply) => {
   return reply.type('text/html').send(fs.readFileSync(path.join(__dirname, '../web/editor.html'), 'utf8'));
 });
 
+fastify.get('/autorig', async (req, reply) => {
+  return reply.type('text/html').send(fs.readFileSync(path.join(__dirname, '../web/autorig.html'), 'utf8'));
+});
+
 // --------------------------------------------------------------- image → 3D
 // AI analysis of an uploaded image. The editor uses the returned hints to
 // drive the voxel reconstruction (resolution, depth, background keying) and to

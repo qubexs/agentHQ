@@ -56,91 +56,117 @@
     <div class="brand">
       <div class="brand-badge">HQ</div>
       <div>
-        <div class="brand-title">Agent<span>HQ</span> Object &amp; Default Preset Editor</div>
-        <div class="brand-sub">Standalone Studio Configurator — /editor</div>
+        <div class="brand-title">Agent<span>HQ</span> Studio &amp; Rigging Hub</div>
+        <div class="brand-sub">Object Catalog, Auto-Rigger &amp; AI Generator</div>
       </div>
     </div>
-    <div style="display:flex;gap:10px;">
+    <div style="display:flex;gap:10px;align-items:center;">
       <a href="/" class="btn" style="text-decoration:none;">← Return to Studio</a>
+      <a href="/autorig" class="btn btn-primary" target="_blank" style="text-decoration:none;">🦾 Auto-Rigger App</a>
       <button id="btnSaveAll" class="btn btn-primary">💾 Save All Configurations</button>
     </div>
   </header>
 
-  <main>
-    <div class="panel">
-      <div class="panel-title">
-        <span>📦 OBJECT CATALOG DEFINITIONS</span>
-        <span id="catalogCount" style="color:var(--text-sub);font-weight:400;">15 assets</span>
-      </div>
-      <div id="catalogGrid" class="object-grid"></div>
+  <main style="grid-template-columns: 1fr;">
+    <!-- SECTION 1: ORGANIZATION / TABS -->
+    <div style="display:flex;gap:8px;border-bottom:1px solid var(--border-color);padding-bottom:12px;">
+      <button class="btn btn-primary" id="tabCatalog" onclick="switchTab('catalog')">📦 Object Catalog &amp; Parameters</button>
+      <button class="btn" id="tabAi" onclick="switchTab('ai')">🧠 AI Image → 3D GLB Converter</button>
+      <button class="btn" id="tabRig" onclick="switchTab('rig')">🦾 Character Auto-Rigger (AutoRig)</button>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">⚙️ SELECTED OBJECT PARAMETERS</div>
-      <div id="selectedEditor" style="display:flex;flex-direction:column;gap:12px;">
-        <div style="text-align:center;padding:40px 20px;color:var(--text-sub);font:11px var(--font-mono);">Select an object asset on the left to edit its default dimensions, model path, and preview settings.</div>
+    <!-- TAB 1: CATALOG & PARAMETERS -->
+    <div id="sectionCatalog" style="display:grid;grid-template-columns:1fr 340px;gap:24px;margin-top:16px;">
+      <div class="panel">
+        <div class="panel-title">
+          <span>📦 OBJECT CATALOG DEFINITIONS</span>
+          <span id="catalogCount" style="color:var(--text-sub);font-weight:400;">17 assets</span>
+        </div>
+        <div id="catalogGrid" class="object-grid"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">⚙️ SELECTED OBJECT PARAMETERS</div>
+        <div id="selectedEditor" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="text-align:center;padding:40px 20px;color:var(--text-sub);font:11px var(--font-mono);">Select an object asset on the left to edit its default dimensions, model path, and preview settings.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: AI CONVERTER -->
+    <div id="sectionAi" class="panel" style="display:none;margin-top:16px;">
+      <div class="panel-title">
+        <span>🧠 AI IMAGE → 3D GLB CONVERTER</span>
+        <span id="aiStatus" class="chip off">AI: checking…</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:start;">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div id="dropZone" class="drop">
+            Drop an image here, or click to browse<br>
+            <span style="color:#475569;">PNG / JPG / WEBP — transparent PNG gives the best shape</span>
+          </div>
+          <input id="fileInput" type="file" accept="image/*" style="display:none;">
+          <img id="imgPreview" class="img-preview" alt="Selected image preview" style="display:none;">
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label class="form-label">
+              Voxel Resolution
+              <input id="optRes" class="form-input" type="number" value="32" min="8" max="64">
+            </label>
+            <label class="form-label">
+              Depth (voxels)
+              <input id="optDepth" class="form-input" type="number" value="4" min="1" max="12">
+            </label>
+          </div>
+
+          <label class="form-label" style="flex-direction:row;align-items:center;gap:8px;">
+            <input id="optRemoveBg" type="checkbox" checked>
+            Auto-remove flat background
+          </label>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="btnAiConvert" class="btn btn-primary">✨ AI Convert to GLB</button>
+            <button id="btnLocalConvert" class="btn">⚡ Quick Convert</button>
+            <button id="btnDownloadGlb" class="btn" disabled>⬇ Download .glb</button>
+            <button id="btnAddToCatalog" class="btn btn-primary" disabled>➕ Add as Object</button>
+          </div>
+
+          <div style="font:10px/1.6 var(--font-mono);color:#64748b;">
+            AI mode uses <b>GEMINI_API_KEY</b> from the server <code>.env</code>, or the Gemini key saved in
+            <a href="/" style="color:var(--accent);">Studio Settings</a>. Without a key, Quick Convert still
+            builds a real, downloadable GLB locally.
+          </div>
+
+          <div id="aiLog" style="font:10px/1.6 var(--font-mono);color:var(--text-sub);min-height:32px;white-space:pre-wrap;"></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="background:#050912;border:1px solid var(--border-color);border-radius:8px;overflow:hidden;">
+            <div id="glbViewerHost" style="height:280px;"></div>
+            <div id="viewerEmpty" style="height:280px;display:grid;place-items:center;color:#475569;font:11px var(--font-mono);text-align:center;padding:20px;margin-top:-280px;pointer-events:none;">
+              Your generated 3D model will appear here
+            </div>
+          </div>
+          <div id="aiSummary" style="font:11px/1.7 var(--font-mono);color:var(--text-sub);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: AUTO-RIGGER -->
+    <div id="sectionRig" class="panel" style="display:none;margin-top:16px;">
+      <div class="panel-title">
+        <span>🦾 CHARACTER AUTO-RIGGER (AUTORIG)</span>
+        <span class="chip ok">Ready for GLB</span>
+      </div>
+      <div style="text-align:center;padding:20px;color:var(--text-sub);font:12px var(--font-mono);display:flex;flex-direction:column;gap:14px;align-items:center;">
+        <div>Upload any static 3D character (GLB) to automatically generate a humanoid or quadruped skeleton, bind skin weights, preview walk/idle animations, and export a fully rigged character model.</div>
+        <a href="/autorig" target="_blank" class="btn btn-primary" style="padding:12px 24px;font-size:13px;text-decoration:none;">🚀 Launch Full-Screen Auto-Rigger App</a>
+        <div style="width:100%;height:520px;border:1px solid var(--border-color);border-radius:8px;overflow:hidden;margin-top:10px;">
+          <iframe src="/autorig" style="width:100%;height:100%;border:none;"></iframe>
+        </div>
       </div>
     </div>
   </main>
-
-  <section class="wide panel" id="aiPanel">
-    <div class="panel-title">
-      <span>🧠 AI IMAGE → 3D GLB CONVERTER</span>
-      <span id="aiStatus" class="chip off">AI: checking…</span>
-    </div>
-
-    <div style="display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:start;">
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <div id="dropZone" class="drop">
-          Drop an image here, or click to browse<br>
-          <span style="color:#475569;">PNG / JPG / WEBP — transparent PNG gives the best shape</span>
-        </div>
-        <input id="fileInput" type="file" accept="image/*" style="display:none;">
-        <img id="imgPreview" class="img-preview" alt="Selected image preview" style="display:none;">
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <label class="form-label">
-            Voxel Resolution
-            <input id="optRes" class="form-input" type="number" value="32" min="8" max="64">
-          </label>
-          <label class="form-label">
-            Depth (voxels)
-            <input id="optDepth" class="form-input" type="number" value="4" min="1" max="12">
-          </label>
-        </div>
-
-        <label class="form-label" style="flex-direction:row;align-items:center;gap:8px;">
-          <input id="optRemoveBg" type="checkbox" checked>
-          Auto-remove flat background
-        </label>
-
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="btnAiConvert" class="btn btn-primary">✨ AI Convert to GLB</button>
-          <button id="btnLocalConvert" class="btn">⚡ Quick Convert</button>
-          <button id="btnDownloadGlb" class="btn" disabled>⬇ Download .glb</button>
-          <button id="btnAddToCatalog" class="btn btn-primary" disabled>➕ Add as Object</button>
-        </div>
-
-        <div style="font:10px/1.6 var(--font-mono);color:#64748b;">
-          AI mode uses <b>GEMINI_API_KEY</b> from the server <code>.env</code>, or the Gemini key saved in
-          <a href="/" style="color:var(--accent);">Studio Settings</a>. Without a key, Quick Convert still
-          builds a real, downloadable GLB locally.
-        </div>
-
-        <div id="aiLog" style="font:10px/1.6 var(--font-mono);color:var(--text-sub);min-height:32px;white-space:pre-wrap;"></div>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="background:#050912;border:1px solid var(--border-color);border-radius:8px;overflow:hidden;">
-          <div id="glbViewerHost" style="height:280px;"></div>
-          <div id="viewerEmpty" style="height:280px;display:grid;place-items:center;color:#475569;font:11px var(--font-mono);text-align:center;padding:20px;margin-top:-280px;pointer-events:none;">
-            Your generated 3D model will appear here
-          </div>
-        </div>
-        <div id="aiSummary" style="font:11px/1.7 var(--font-mono);color:var(--text-sub);"></div>
-      </div>
-    </div>
-  </section>
 
   <div id="toast" class="toast">Configuration saved successfully!</div>
 
@@ -178,7 +204,16 @@
       }
     } catch(e) {}
 
-    let selectedType = currentCatalog[0].type;
+    function switchTab(name) {
+      document.getElementById('sectionCatalog').style.display = name === 'catalog' ? 'grid' : 'none';
+      document.getElementById('sectionAi').style.display = name === 'ai' ? 'block' : 'none';
+      document.getElementById('sectionRig').style.display = name === 'rig' ? 'block' : 'none';
+
+      document.getElementById('tabCatalog').className = 'btn ' + (name === 'catalog' ? 'btn-primary' : '');
+      document.getElementById('tabAi').className = 'btn ' + (name === 'ai' ? 'btn-primary' : '');
+      document.getElementById('tabRig').className = 'btn ' + (name === 'rig' ? 'btn-primary' : '');
+    }
+    window.switchTab = switchTab;
 
     function showToast(msg) {
       const t = document.getElementById('toast');

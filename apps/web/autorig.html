@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoRig — GLB Character Auto-Rigger</title>
+<meta name="claude:search" content="A browser tool that loads a GLB 3D character, detects whether it is a humanoid, quadruped or chain-like creature, and automatically places a skeleton and skin weights. You can pick the rig type, drag joints in a 3D viewport, preview a test animation, view weights per bone and export a rigged GLB. Similar to an auto-rigger like Mixamo or AccuRIG.">
+<style>
+:root{--bg:#0f1115;--panel:#161a21;--line:#262c36;--text:#e6e9ef;--muted:#8a93a3;--acc:#4f9dff;--ok:#3ecf8e;--warn:#f5b84a;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{display:grid;grid-template-columns:330px 1fr;height:100vh}
+@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto 60vh;height:auto}}
+</style>
+</head>
+<body>
+<style>
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 14px 30px}
+h1{font-size:16px;margin:0 0 2px}.sub{color:var(--muted);margin:0 0 12px}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px 11px;margin-bottom:10px}
+.step h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;display:flex;gap:6px;align-items:center}
+.step h2 b{background:var(--acc);color:#fff;border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center;font-size:11px}
+.step.off{opacity:.45;pointer-events:none}
+label.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+select,input[type=number]{background:#0d1014;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font:inherit;min-width:0}
+select{width:58%}
+button{background:#232a35;color:var(--text);border:1px solid #303846;border-radius:7px;padding:7px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)}button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#drop{border:1.5px dashed #3a4352;border-radius:10px;padding:16px;text-align:center;color:var(--muted);cursor:pointer}
+#drop.hover{border-color:var(--acc);color:var(--text)}
+.det{background:#0d1014;border-radius:8px;padding:8px;margin-top:6px;font-size:12px}
+.det b{color:var(--ok)}
+.hint{color:var(--muted);font-size:12px;margin:6px 0 0}
+#log{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap;max-height:120px;overflow:auto;margin-top:6px}
+main{position:relative;min-height:300px}
+#view{position:absolute;inset:0}
+#hud{position:absolute;left:10px;top:10px;background:#000a;padding:6px 9px;border-radius:7px;font-size:12px;pointer-events:none}
+#sel{position:absolute;right:10px;top:10px;background:#000a;padding:6px 9px;border-radius:7px;font-size:12px;display:none}
+</style>
+<div id="app">
+<aside>
+  <h1>AutoRig</h1>
+  <p class="sub">Auto skeleton + skinning for GLB characters</p>
+
+  <div class="step" id="s1">
+    <h2><b>1</b>Load character</h2>
+    <div id="drop" role="button" tabindex="0">Drop a <b>.glb</b> here or click to choose</div>
+    <input id="file" type="file" accept=".glb,.gltf,model/gltf-binary" style="display:none">
+    <div id="loadMsg" class="hint"></div>
+    <div class="btns"><button id="demoH">Demo humanoid</button><button id="demoQ">Demo quadruped</button></div>
+    <label class="row">Orientation fix
+      <select id="orient"><option value="none">None (Y-up, faces +Z)</option><option value="y180">Rotate Y 180°</option><option value="y90">Rotate Y 90°</option><option value="y-90">Rotate Y −90°</option><option value="x90">Rotate X 90° (Z-up model)</option><option value="x-90">Rotate X −90°</option></select>
+    </label>
+  </div>
+
+  <div class="step off" id="s2">
+    <h2><b>2</b>Skeleton type</h2>
+    <div class="det" id="detect">—</div>
+    <label class="row">Rig type
+      <select id="rigType">
+        <option value="humanoid">Humanoid (full, Mixamo-style)</option>
+        <option value="humanoidLite">Humanoid lite (fewer bones)</option>
+        <option value="quadruped">Quadruped (4 legs + tail)</option>
+        <option value="chain">Chain / tail / tentacle</option>
+        <option value="simple">Simple prop (root + spine)</option>
+      </select>
+    </label>
+    <label class="row">Bone naming
+      <select id="naming"><option value="mixamo">Mixamo-style (Hips, LeftArm)</option><option value="vrm">VRM/Unity (hips, leftUpperArm)</option></select>
+    </label>
+    <label class="row" id="segRow">Chain segments <input id="segs" type="number" min="2" max="24" value="8" style="width:70px"></label>
+    <label class="row" id="revRow">Reverse chain root <input id="rev" type="checkbox"></label>
+    <div class="btns"><button class="pri" id="place">Auto-place skeleton</button></div>
+    <p class="hint">Click a joint in the viewport to drag it. <label><input id="mirror" type="checkbox" checked> Mirror left/right</label></p>
+  </div>
+
+  <div class="step off" id="s3">
+    <h2><b>3</b>Skin weights</h2>
+    <label class="row">Smoothness <input id="smooth" type="range" min="2" max="14" value="7" style="width:55%"></label>
+    <label class="row">Max influences
+      <select id="infl"><option>1</option><option>2</option><option>3</option><option selected>4</option></select>
+    </label>
+    <div class="btns"><button class="pri" id="bind">Bind skin</button><button id="unbind">Unbind</button></div>
+  </div>
+
+  <div class="step off" id="s4">
+    <h2><b>4</b>Test & export</h2>
+    <label class="row">Test animation <input id="anim" type="checkbox"></label>
+    <label class="row">Show weights of selected joint <input id="wview" type="checkbox"></label>
+    <label class="row">Show skeleton <input id="showSk" type="checkbox" checked></label>
+    <label class="row">Include test clip in export <input id="incClip" type="checkbox"></label>
+    <div class="btns"><button class="pri" id="export">Export rigged GLB</button></div>
+    <p class="hint">The .glb is delivered inside a .zip.</p>
+  </div>
+
+  <div id="log"></div>
+</aside>
+<main>
+  <div id="view"></div>
+  <div id="hud">Load a character to start</div>
+  <div id="sel"></div>
+</main>
+</div>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+ "fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { zipSync } from 'fflate';
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const log = (m) => { logEl.textContent += m + '\n'; logEl.scrollTop = 1e9; };
+
+/* ---------------- viewport ---------------- */
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1115);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+camera.position.set(2, 1.5, 3);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6));
+const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(3, 5, 4); scene.add(dl);
+const grid = new THREE.GridHelper(10, 20, 0x2a3240, 0x1c222c); scene.add(grid);
+const tctl = new TransformControls(camera, renderer.domElement);
+tctl.setSize(0.7);
+tctl.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; });
+scene.add(tctl);
+function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view);
+
+/* ---------------- state ---------------- */
+let srcScene = null, srcName = 'character';
+let work = null;           // group with baked meshes
+let meshes = [];           // baked THREE.Mesh
+let box = new THREE.Box3(), H = 1;
+let cloud = null;          // Float32Array sampled surface points
+let joints = [];           // {key,name,parent,pos:Vector3,side,end}
+let rigInfo = {};          // {type, mirrorAxis, center, sideAxis, fwdAxis, ...}
+let jointGroup = new THREE.Group(); scene.add(jointGroup);
+let boneLines = null;
+let rig = null;            // {group, bones:{key:Bone}, skinned:[...], skeleton}
+let selected = null;
+
+/* ---------------- loading ---------------- */
+const loader = new GLTFLoader();
+// decoders are bundled with the page (outside fetches are blocked here)
+const draco = new DRACOLoader(); draco.setDecoderPath('./draco/');
+loader.setDRACOLoader(draco);
+loader.setMeshoptDecoder(MeshoptDecoder);
+try { const ktx2 = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer); loader.setKTX2Loader(ktx2); } catch (e) { console.warn(e); }
+function status(msg, bad) { const el = $('loadMsg'); el.textContent = msg; el.style.color = bad ? '#ff7b7b' : ''; $('hud').textContent = msg; if (msg) log(msg); }
+
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+$('file').onchange = e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; };
+['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+view.addEventListener('dragover', e => e.preventDefault());
+view.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+async function loadFile(f) {
+  srcName = f.name.replace(/\.(glb|gltf)$/i, '').replace(/[^\w\- ]+/g, '_') || 'character';
+  if (!/\.(glb|gltf)$/i.test(f.name)) { status('That file is not a .glb — export your model as GLB (glTF Binary) and try again.', true); return; }
+  status('Loading ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB) …');
+  try {
+    const buf = await f.arrayBuffer();
+    const head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(4, buf.byteLength)));
+    if (/\.gltf$/i.test(f.name) && head !== 'glTF') {
+      const txt = new TextDecoder().decode(buf);
+      if (/"uri"\s*:\s*"(?!data:)/.test(txt)) { status('This .gltf uses separate .bin/texture files, which can\'t be read here. Please export as a single .glb file.', true); return; }
+    }
+    loader.parse(buf, '', g => {
+      try { setSource(g.scene); status(''); $('hud').textContent = 'Loaded ' + f.name; }
+      catch (e) { console.error(e); status('Loaded, but could not process the model: ' + e.message, true); }
+    }, err => { console.error(err); status('Could not load this file: ' + (err?.message || err), true); });
+  } catch (e) { console.error(e); status('Could not load this file: ' + e.message, true); }
+}
+$('orient').onchange = () => srcScene && setSource(srcScene);
+$('demoH').onclick = () => { srcName = 'demo_humanoid'; setSource(demoHumanoid()); };
+$('demoQ').onclick = () => { srcName = 'demo_quadruped'; setSource(demoQuadruped()); };
+
+function setSource(root) {
+  srcScene = root;
+  unbind(); clearJoints();
+  if (work) scene.remove(work);
+  const holder = new THREE.Group();
+  const rot = { none: [0, 0, 0], y180: [0, Math.PI, 0], y90: [0, Math.PI / 2, 0], 'y-90': [0, -Math.PI / 2, 0], x90: [Math.PI / 2, 0, 0], 'x-90': [-Math.PI / 2, 0, 0] }[$('orient').value];
+  holder.rotation.set(...rot);
+  holder.add(root);
+  holder.updateMatrixWorld(true);
+  // bake every mesh into world space (strip existing skins)
+  work = new THREE.Group(); work.name = srcName;
+  meshes = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    let g = dequantize(o.geometry.clone());
+    if (o.isSkinnedMesh) { g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); }
+    g.morphAttributes = {}; // morph targets dropped for simplicity
+    g.applyMatrix4(o.matrixWorld);
+    const m = new THREE.Mesh(g, Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone());
+    m.name = o.name || ('mesh' + meshes.length);
+    meshes.push(m); work.add(m);
+  });
+  holder.remove(root);
+  if (!meshes.length) { log('No meshes found in file.'); return; }
+  // move to ground, keep units
+  box.setFromObject(work);
+  const shift = new THREE.Vector3(0, -box.min.y, 0);
+  meshes.forEach(m => m.geometry.translate(0, shift.y, 0));
+  box.setFromObject(work);
+  H = box.max.y - box.min.y;
+  scene.add(work);
+  const tri = meshes.reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0);
+  log(`Loaded ${meshes.length} mesh(es), ${Math.round(tri)} triangles, height ${H.toFixed(3)}`);
+  frame();
+  cloud = sampleSurface(60000);
+  const det = detectType();
+  $('rigType').value = det.type;
+  $('detect').innerHTML = `Detected: <b>${det.label}</b><br>${det.reason}`;
+  ['s2'].forEach(id => $(id).classList.remove('off'));
+  updateRows();
+  placeSkeleton();
+}
+
+// compressed / quantized attributes (meshopt, KHR_mesh_quantization) -> plain floats
+function dequantize(g) {
+  for (const name of Object.keys(g.attributes)) {
+    const at = g.attributes[name];
+    if (name === 'skinIndex' || name === 'skinWeight') continue;
+    if (at.isInterleavedBufferAttribute || !(at.array instanceof Float32Array) || at.normalized) {
+      const n = at.count, sz = at.itemSize, out = new Float32Array(n * sz);
+      for (let i = 0; i < n; i++) for (let k = 0; k < sz; k++) out[i * sz + k] = at.getComponent ? at.getComponent(i, k) : [at.getX(i), at.getY(i), at.getZ(i), at.getW(i)][k];
+      g.setAttribute(name, new THREE.BufferAttribute(out, sz));
+    }
+  }
+  return g;
+}
+function frame() {
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const d = Math.max(s.x, s.y, s.z) * 1.9;
+  orbit.target.copy(c); camera.position.set(c.x + d * 0.55, c.y + d * 0.25, c.z + d);
+  camera.near = d / 500; camera.far = d * 50; camera.updateProjectionMatrix();
+  grid.scale.setScalar(Math.max(0.2, d / 5));
+  tctl.setSize(0.6);
+}
+
+/* ---------------- surface sampling ---------------- */
+function sampleSurface(N) {
+  const tris = [];
+  let total = 0; const areas = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const m of meshes) {
+    const p = m.geometry.attributes.position, idx = m.geometry.index;
+    const n = idx ? idx.count : p.count;
+    for (let i = 0; i + 2 < n; i += 3) {
+      const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+      a.fromBufferAttribute(p, i0); b.fromBufferAttribute(p, i1); c.fromBufferAttribute(p, i2);
+      const ar = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+      if (!(ar > 0)) continue;
+      total += ar; areas.push(total); tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    }
+  }
+  const out = new Float32Array(N * 3);
+  if (!areas.length) return out;
+  for (let k = 0; k < N; k++) {
+    const r = Math.random() * total;
+    let lo = 0, hi = areas.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (areas[mid] < r) lo = mid + 1; else hi = mid; }
+    let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const t = lo * 9;
+    for (let d = 0; d < 3; d++) out[k * 3 + d] = tris[t + d] + u * (tris[t + 3 + d] - tris[t + d]) + v * (tris[t + 6 + d] - tris[t + d]);
+  }
+  return out;
+}
+function* pts(filter) { for (let i = 0; i < cloud.length; i += 3) { const x = cloud[i], y = cloud[i + 1], z = cloud[i + 2]; if (!filter || filter(x, y, z)) yield [x, y, z]; } }
+const mean = arr => arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : NaN;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* count separate blobs in a horizontal slab (on a 2D grid) */
+function countBlobs(yLo, yHi, ax1 = 0, ax2 = 2) {
+  const s = box.getSize(new THREE.Vector3()).toArray(), mn = box.min.toArray();
+  const R = 110, cell = Math.max(s[ax1], s[ax2]) / R;
+  const occ = new Map(); let n = 0;
+  for (const p of pts((x, y) => y >= yLo && y <= yHi)) {
+    const gx = Math.floor((p[ax1] - mn[ax1]) / cell), gz = Math.floor((p[ax2] - mn[ax2]) / cell);
+    const k = gx + ',' + gz; occ.set(k, (occ.get(k) || 0) + 1); n++;
+  }
+  const seen = new Set(), blobs = [];
+  for (const k of occ.keys()) {
+    if (seen.has(k)) continue;
+    const stack = [k]; seen.add(k); let cnt = 0, sx = 0, sz = 0;
+    while (stack.length) {
+      const cur = stack.pop(); const [cx, cz] = cur.split(',').map(Number); const w = occ.get(cur);
+      cnt += w; sx += (cx + 0.5) * cell * w; sz += (cz + 0.5) * cell * w;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const nk = (cx + dx) + ',' + (cz + dz);
+        if (occ.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(nk); }
+      }
+    }
+    blobs.push({ cnt, a: mn[ax1] + sx / cnt, b: mn[ax2] + sz / cnt });
+  }
+  return blobs.filter(b => b.cnt > n * 0.04).sort((p, q) => q.cnt - p.cnt);
+}
+
+/* ---------------- type detection ---------------- */
+function detectType() {
+  const s = box.getSize(new THREE.Vector3());
+  const y0 = box.min.y;
+  const feet = countBlobs(y0, y0 + 0.08 * H);
+  const horiz = Math.max(s.x, s.z);
+  let type, label, reason;
+  const r = `size X ${s.x.toFixed(2)} · Y ${s.y.toFixed(2)} · Z ${s.z.toFixed(2)}, ground contacts: ${feet.length}`;
+  if (feet.length >= 3 && horiz > H * 0.6) { type = 'quadruped'; label = 'Quadruped'; }
+  else if (H > 1.4 * s.z && H > 0.55 * s.x && feet.length <= 2 && H > 0.5 * horiz) { type = 'humanoid'; label = 'Humanoid / biped'; }
+  else if (horiz > 2.6 * H || H > 3 * horiz) { type = 'chain'; label = 'Long body (chain)'; }
+  else if (feet.length >= 3) { type = 'quadruped'; label = 'Quadruped'; }
+  else if (feet.length === 2) { type = 'humanoid'; label = 'Humanoid / biped'; }
+  else { type = 'simple'; label = 'Prop / blob creature'; }
+  reason = r;
+  return { type, label, reason };
+}
+
+/* ---------------- naming ---------------- */
+const NAMES = {
+  mixamo: { hips: 'Hips', spine: 'Spine', spine1: 'Spine1', spine2: 'Spine2', neck: 'Neck', head: 'Head', headEnd: 'HeadTop_End', Shoulder: 'Shoulder', Arm: 'Arm', ForeArm: 'ForeArm', Hand: 'Hand', HandEnd: 'Hand_End', UpLeg: 'UpLeg', Leg: 'Leg', Foot: 'Foot', Toe: 'ToeBase', ToeEnd: 'Toe_End', L: 'Left', R: 'Right' },
+  vrm: { hips: 'hips', spine: 'spine', spine1: 'chest', spine2: 'upperChest', neck: 'neck', head: 'head', headEnd: 'head_end', Shoulder: 'Shoulder', Arm: 'UpperArm', ForeArm: 'LowerArm', Hand: 'Hand', HandEnd: 'Hand_end', UpLeg: 'UpperLeg', Leg: 'LowerLeg', Foot: 'Foot', Toe: 'Toes', ToeEnd: 'Toes_end', L: 'left', R: 'right' }
+};
+function humanName(key) {
+  const N = NAMES[$('naming').value];
+  if (N[key]) return N[key];
+  const side = key[0] === 'l' ? N.L : N.R; return side + N[key.slice(1)];
+}
+function genName(key) {
+  const vrm = $('naming').value === 'vrm';
+  return vrm ? key.charAt(0).toLowerCase() + key.slice(1) : key;
+}
+
+/* ---------------- skeleton templates ---------------- */
+function J(key, parent, pos, extra = {}) { return { key, parent, pos: pos.clone(), side: 0, end: false, ...extra }; }
+
+function slabStats(yc, half, filt) {
+  const xs = [], zs = [];
+  for (const p of pts((x, y, z) => Math.abs(y - yc) <= half && (!filt || filt(x, y, z)))) { xs.push(p[0]); zs.push(p[2]); }
+  return { xs, zs, n: xs.length };
+}
+/* half width of the contiguous body around cx (stops at the first empty gap) */
+function contHalfWidth(yc, half, cx) {
+  const bin = 0.01 * H, bins = new Array(80).fill(0);
+  for (const p of pts((x, y) => Math.abs(y - yc) <= half)) { const b = Math.floor(Math.abs(p[0] - cx) / bin); if (b < 80) bins[b]++; }
+  const total = bins.reduce((a, b) => a + b, 0); if (!total) return 0;
+  let started = false, last = 0;
+  for (let i = 0; i < 80; i++) {
+    if (bins[i] > total * 0.003) { started = true; last = i; }
+    else if (started && i - last >= 2) break;
+  }
+  return (last + 1) * bin;
+}
+
+function humanoidJoints() {
+  const y0 = box.min.y;
+  // torso center
+  const tor = slabStats(y0 + 0.6 * H, 0.08 * H);
+  const cx = (box.min.x + box.max.x) / 2;
+  const torsoPts = slabStats(y0 + 0.6 * H, 0.08 * H, (x) => Math.abs(x - cx) < 0.12 * H);
+  const cz = torsoPts.n ? mean(torsoPts.zs) : (box.min.z + box.max.z) / 2;
+  // crotch: highest level with a gap between the legs
+  let crotch = null;
+  for (let f = 0.12; f <= 0.62; f += 0.01) {
+    let c = 0, l = 0, r = 0; const lo = y0 + f * H, hi = lo + 0.012 * H;
+    for (const p of pts((x, y) => y >= lo && y < hi)) {
+      const dx = p[0] - cx;
+      if (Math.abs(dx) < 0.012 * H) c++; else if (dx > 0 && dx < 0.2 * H) l++; else if (dx < 0 && dx > -0.2 * H) r++;
+    }
+    if (l > 5 && r > 5 && c <= 0.01 * (l + r)) crotch = lo; else if (crotch !== null) break;
+  }
+  const hipsY = clamp(crotch !== null ? crotch + 0.04 * H : y0 + 0.5 * H, y0 + 0.3 * H, y0 + 0.62 * H);
+  // neck base: where body width drops sharply going up
+  let neckBase = y0 + 0.84 * H, maxW = 0;
+  for (let f = (hipsY - y0) / H + 0.08; f <= 0.96; f += 0.01) {
+    const w = contHalfWidth(y0 + f * H, 0.008 * H, cx);
+    if (f > 0.62 && maxW > 0 && w < maxW * 0.5 && w > 0) { neckBase = y0 + f * H; break; }
+    maxW = Math.max(maxW, w);
+  }
+  neckBase = clamp(neckBase, y0 + 0.65 * H, y0 + 0.93 * H);
+  const shoulderY = neckBase - 0.025 * H;
+  const waistHW = clamp(contHalfWidth(hipsY + 0.08 * H, 0.015 * H, cx) || 0.1 * H, 0.04 * H, 0.25 * H);
+  const zAt = (y, lim) => { const s = slabStats(y, 0.02 * H, (x) => Math.abs(x - cx) < lim); return s.n ? mean(s.zs) : cz; };
+
+  const out = [];
+  const hipZ = zAt(hipsY, waistHW);
+  out.push(J('hips', null, new THREE.Vector3(cx, hipsY, hipZ)));
+  const spineLen = neckBase - hipsY;
+  out.push(J('spine', 'hips', new THREE.Vector3(cx, hipsY + spineLen * 0.22, zAt(hipsY + spineLen * 0.22, waistHW))));
+  out.push(J('spine1', 'spine', new THREE.Vector3(cx, hipsY + spineLen * 0.47, zAt(hipsY + spineLen * 0.47, waistHW))));
+  out.push(J('spine2', 'spine1', new THREE.Vector3(cx, hipsY + spineLen * 0.72, zAt(hipsY + spineLen * 0.72, waistHW))));
+  const neckZ = zAt(neckBase, 0.05 * H);
+  out.push(J('neck', 'spine2', new THREE.Vector3(cx, neckBase - 0.01 * H, neckZ)));
+  const headY = Math.min(neckBase + 0.04 * H, y0 + 0.97 * H);
+  out.push(J('head', 'neck', new THREE.Vector3(cx, headY, zAt(headY, 0.06 * H))));
+  out.push(J('headEnd', 'head', new THREE.Vector3(cx, box.max.y, zAt(headY + 0.06 * H, 0.08 * H)), { end: true }));
+
+  const shoulderX = clamp(waistHW * 1.25, 0.06 * H, 0.2 * H);
+  for (const sd of [1, -1]) {
+    const k = sd > 0 ? 'l' : 'r';
+    // arms
+    const S = new THREE.Vector3(cx + sd * shoulderX, shoulderY, neckZ);
+    const thr = waistHW * 1.25 + 0.02 * H;
+    const arm = [...pts((x, y) => y > hipsY - 0.15 * H && y < neckBase + 0.1 * H && sd * (x - cx) > thr)];
+    let tip;
+    if (arm.length > 40) {
+      const d = arm.map(p => [S.distanceToSquared(new THREE.Vector3(...p)), p]).sort((a, b) => b[0] - a[0]);
+      const top = d.slice(0, Math.max(5, Math.floor(d.length * 0.015)));
+      tip = new THREE.Vector3(mean(top.map(t => t[1][0])), mean(top.map(t => t[1][1])), mean(top.map(t => t[1][2])));
+      if (tip.distanceTo(S) < 0.15 * H) tip = null;
+    }
+    if (!tip) tip = new THREE.Vector3(cx + sd * (shoulderX + 0.42 * H), shoulderY - 0.15 * H, neckZ);
+    const wrist = S.clone().lerp(tip, 0.79);
+    const elbow = S.clone().lerp(wrist, 0.5);
+    out.push(J(k + 'Shoulder', 'spine2', new THREE.Vector3(cx + sd * shoulderX * 0.3, shoulderY + 0.005 * H, neckZ), { side: sd }));
+    out.push(J(k + 'Arm', k + 'Shoulder', S, { side: sd }));
+    out.push(J(k + 'ForeArm', k + 'Arm', elbow, { side: sd }));
+    out.push(J(k + 'Hand', k + 'ForeArm', wrist, { side: sd }));
+    out.push(J(k + 'HandEnd', k + 'Hand', tip, { side: sd, end: true }));
+    // legs
+    const kneeY = y0 + (hipsY - y0) * 0.5;
+    const kn = slabStats(kneeY, 0.03 * H, (x) => sd * (x - cx) > 0.005 * H && sd * (x - cx) < 0.22 * H);
+    const legX = kn.n ? mean(kn.xs) : cx + sd * 0.09 * H;
+    const kneeZ = kn.n ? mean(kn.zs) : cz;
+    const an = slabStats(y0 + 0.07 * H, 0.025 * H, (x) => sd * (x - cx) > 0 && Math.abs(x - legX) < 0.1 * H);
+    const ankZ = an.n ? mean(an.zs) : kneeZ;
+    const ft = [...pts((x, y) => y < y0 + 0.05 * H && Math.abs(x - legX) < 0.1 * H)];
+    const toeMax = ft.length ? Math.max(...ft.map(p => p[2])) : ankZ + 0.1 * H;
+    out.push(J(k + 'UpLeg', 'hips', new THREE.Vector3(legX, hipsY - 0.03 * H, hipZ), { side: sd }));
+    out.push(J(k + 'Leg', k + 'UpLeg', new THREE.Vector3(legX, kneeY, kneeZ), { side: sd }));
+    out.push(J(k + 'Foot', k + 'Leg', new THREE.Vector3(legX, y0 + 0.055 * H, ankZ - 0.005 * H), { side: sd }));
+    out.push(J(k + 'Toe', k + 'Foot', new THREE.Vector3(legX, y0 + 0.018 * H, ankZ + (toeMax - ankZ) * 0.6), { side: sd }));
+    out.push(J(k + 'ToeEnd', k + 'Toe', new THREE.Vector3(legX, y0 + 0.018 * H, toeMax), { side: sd, end: true }));
+  }
+  rigInfo = { type: 'humanoid', mirrorAxis: 'x', center: cx, sideAxis: new THREE.Vector3(1, 0, 0) };
+  out.forEach(j => j.name = humanName(j.key));
+  return out;
+}
+
+function removeJoints(list, keys) {
+  for (const k of keys) {
+    const j = list.find(x => x.key === k); if (!j) continue;
+    list.forEach(c => { if (c.parent === k) c.parent = j.parent; });
+    list.splice(list.indexOf(j), 1);
+  }
+  return list;
+}
+
+function quadrupedJoints() {
+  const s = box.getSize(new THREE.Vector3()), y0 = box.min.y;
+  const fa = s.z >= s.x ? 2 : 0, sa = fa === 2 ? 0 : 2;            // forward / side axis index
+  const mn = box.min.toArray(), mx = box.max.toArray();
+  const L = mx[fa] - mn[fa];
+  const sc = (mn[sa] + mx[sa]) / 2;
+  // which end is the head? the end that reaches higher
+  let hiA = -1e9, hiB = -1e9;
+  for (const p of pts()) { const t = (p[fa] - mn[fa]) / L; if (t > 0.8) hiA = Math.max(hiA, p[1]); if (t < 0.2) hiB = Math.max(hiB, p[1]); }
+  const fs = hiA >= hiB ? 1 : -1;
+  const F = (t) => fs > 0 ? mn[fa] + t * L : mx[fa] - t * L;           // t: 0 = rear, 1 = front
+  const T = (v) => fs > 0 ? (v - mn[fa]) / L : (mx[fa] - v) / L;
+  const V = (side, y, fwd) => { const a = [0, y, 0]; a[sa] = side; a[fa] = fwd; return new THREE.Vector3(...a); };
+  // legs from ground contacts
+  const blobs = countBlobs(y0, y0 + 0.1 * H, sa, fa);
+  let legs = blobs.slice(0, 4).map(b => ({ side: b.a, fwd: b.b }));
+  if (legs.length < 4) {
+    legs = [[1, 0.75], [-1, 0.75], [1, 0.22], [-1, 0.22]].map(([sd, t]) => ({ side: sc + sd * s.toArray()[sa] * 0.28, fwd: F(t) }));
+  }
+  legs.sort((a, b) => T(b.fwd) - T(a.fwd));
+  const front = legs.slice(0, 2), back = legs.slice(2, 4);
+  // torso height from the middle section
+  let belly = 1e9, top = -1e9;
+  for (const p of pts()) { const t = T(p[fa]); if (t > 0.4 && t < 0.6 && Math.abs(p[sa] - sc) < 0.2 * L) { belly = Math.min(belly, p[1]); top = Math.max(top, p[1]); } }
+  if (belly > 1e8 || belly < y0 + 0.15 * H) { belly = y0 + 0.45 * H; top = y0 + 0.8 * H; }
+  const spineY = (belly + top) / 2;
+  const tB = mean(back.map(l => T(l.fwd))), tF = mean(front.map(l => T(l.fwd)));
+  const out = [];
+  out.push(J('Hips', null, V(sc, spineY, F(tB))));
+  out.push(J('Spine', 'Hips', V(sc, spineY, F(tB + (tF - tB) * 0.33))));
+  out.push(J('Spine1', 'Spine', V(sc, spineY, F(tB + (tF - tB) * 0.66))));
+  out.push(J('Chest', 'Spine1', V(sc, spineY + 0.03 * H, F(tF))));
+  // head: front-most 12% of points
+  const headP = [...pts((x, y, z) => T([x, y, z][fa]) > 0.88)];
+  const hp = headP.length ? new THREE.Vector3(mean(headP.map(p => p[0])), mean(headP.map(p => p[1])), mean(headP.map(p => p[2]))) : V(sc, top, F(1));
+  const headT = T(hp.toArray()[fa]);
+  const chestP = V(sc, spineY + 0.03 * H, F(tF));
+  const neckP = chestP.clone().lerp(hp, 0.45);
+  out.push(J('Neck', 'Chest', neckP));
+  out.push(J('Head', 'Neck', chestP.clone().lerp(hp, 0.82)));
+  out.push(J('HeadEnd', 'Head', V(hp.toArray()[sa], hp.y, F(Math.min(1, headT + 0.1))), { end: true }));
+  // tail: points behind the back legs
+  const tailP = [...pts((x, y, z) => T([x, y, z][fa]) < tB - 0.12 && y > belly - 0.1 * H)];
+  if (tailP.length > 200) {
+    const tipT = Math.min(...tailP.map(p => T(p[fa])));
+    const tipPts = tailP.filter(p => T(p[fa]) < tipT + 0.04);
+    const tip = new THREE.Vector3(mean(tipPts.map(p => p[0])), mean(tipPts.map(p => p[1])), mean(tipPts.map(p => p[2])));
+    const base = V(sc, spineY + 0.04 * H, F(Math.max(0, tB - 0.1)));
+    out.push(J('Tail', 'Hips', base));
+    out.push(J('Tail1', 'Tail', base.clone().lerp(tip, 0.33)));
+    out.push(J('Tail2', 'Tail1', base.clone().lerp(tip, 0.66)));
+    out.push(J('TailEnd', 'Tail2', tip, { end: true }));
+  }
+  const legDef = [['FrontLeft', front, 'Chest'], ['FrontRight', front, 'Chest'], ['BackLeft', back, 'Hips'], ['BackRight', back, 'Hips']];
+  // character's left: for +Z facing, left is +X
+  const leftSign = (fa === 2 ? 1 : -1) * fs;
+  for (const [nm, pair, par] of legDef) {
+    const isLeft = nm.includes('Left');
+    const l = pair.slice().sort((a, b) => leftSign * (b.side - a.side))[isLeft ? 0 : 1];
+    const sd = (l.side - sc) * leftSign > 0 ? 1 : -1;
+    const upY = spineY - 0.05 * H;
+    out.push(J(nm + 'UpperLeg', par, V(l.side, upY, l.fwd), { side: isLeft ? 1 : -1 }));
+    out.push(J(nm + 'LowerLeg', nm + 'UpperLeg', V(l.side, y0 + (upY - y0) * 0.5, l.fwd + (nm.startsWith('Back') ? -fs : fs) * 0.02 * L), { side: isLeft ? 1 : -1 }));
+    out.push(J(nm + 'Foot', nm + 'LowerLeg', V(l.side, y0 + 0.07 * H, l.fwd), { side: isLeft ? 1 : -1 }));
+    out.push(J(nm + 'Toe', nm + 'Foot', V(l.side, y0 + 0.01 * H, l.fwd + fs * 0.04 * L), { side: isLeft ? 1 : -1, end: true }));
+    void sd;
+  }
+  const sideAxis = new THREE.Vector3(); sideAxis.setComponent(sa, 1);
+  const fwdAxis = new THREE.Vector3(); fwdAxis.setComponent(fa, fs);
+  rigInfo = { type: 'quadruped', mirrorAxis: sa === 0 ? 'x' : 'z', center: sc, sideAxis, fwdAxis };
+  out.forEach(j => j.name = genName(j.key));
+  return out;
+}
+
+function chainJoints(axisIdx, n, reverse) {
+  const mn = box.min.toArray(), mx = box.max.toArray(), L = mx[axisIdx] - mn[axisIdx];
+  const out = []; let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const t = reverse ? 1 - i / n : i / n;
+    const a = mn[axisIdx] + t * L;
+    const slab = [...pts((x, y, z) => Math.abs([x, y, z][axisIdx] - a) < L / n * 0.5)];
+    const c = slab.length ? new THREE.Vector3(mean(slab.map(p => p[0])), mean(slab.map(p => p[1])), mean(slab.map(p => p[2]))) : box.getCenter(new THREE.Vector3());
+    c.setComponent(axisIdx, a);
+    const key = i === 0 ? 'Root' : i === n ? 'End' : 'Bone' + String(i).padStart(2, '0');
+    out.push(J(key, prev, c, { end: i === n }));
+    prev = key;
+  }
+  const ax = new THREE.Vector3(); ax.setComponent(axisIdx, 1);
+  rigInfo = { type: 'chain', axis: ax, axisIdx };
+  out.forEach(j => j.name = genName(j.key));
+  return out;
+}
+
+/* ---------------- place / edit ---------------- */
+function updateRows() {
+  const t = $('rigType').value;
+  $('segRow').style.display = (t === 'chain' || t === 'simple') ? '' : 'none';
+  $('revRow').style.display = t === 'chain' ? '' : 'none';
+}
+$('rigType').onchange = () => { updateRows(); placeSkeleton(); };
+$('naming').onchange = () => joints.length && placeSkeleton();
+$('segs').onchange = () => placeSkeleton();
+$('rev').onchange = () => placeSkeleton();
+$('place').onclick = () => placeSkeleton();
+
+function placeSkeleton() {
+  if (!cloud) return;
+  unbind();
+  const t = $('rigType').value;
+  const s = box.getSize(new THREE.Vector3());
+  const n = clamp(+$('segs').value || 8, 2, 24);
+  if (t === 'humanoid') joints = humanoidJoints();
+  else if (t === 'humanoidLite') { joints = removeJoints(humanoidJoints(), ['spine1', 'lShoulder', 'rShoulder', 'lToe', 'rToe']); }
+  else if (t === 'quadruped') joints = quadrupedJoints();
+  else if (t === 'chain') { const ai = s.x >= s.y && s.x >= s.z ? 0 : s.y >= s.z ? 1 : 2; joints = chainJoints(ai, n, $('rev').checked); }
+  else joints = chainJoints(1, Math.min(n, 4), false);
+  rigInfo.kind = t;
+  drawJoints();
+  $('s3').classList.remove('off');
+  $('hud').textContent = `${joints.length} joints · ${t} · click a joint to move it`;
+  log(`Placed ${joints.length} joints (${t}).`);
+}
+
+function clearJoints() {
+  tctl.detach(); selected = null; $('sel').style.display = 'none';
+  jointGroup.clear(); if (boneLines) { scene.remove(boneLines); boneLines = null; }
+}
+const jointMat = new THREE.MeshBasicMaterial({ color: 0xffd34d, depthTest: false, transparent: true });
+const jointMatL = new THREE.MeshBasicMaterial({ color: 0x4fd1ff, depthTest: false, transparent: true });
+const jointMatR = new THREE.MeshBasicMaterial({ color: 0xff6b8a, depthTest: false, transparent: true });
+const jointMatSel = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
+function drawJoints() {
+  clearJoints();
+  const r = H * 0.012;
+  const geo = new THREE.SphereGeometry(r, 12, 8);
+  for (const j of joints) {
+    const m = new THREE.Mesh(geo, j.side > 0 ? jointMatL : j.side < 0 ? jointMatR : jointMat);
+    m.position.copy(j.pos); m.renderOrder = 999; m.userData.joint = j; jointGroup.add(m); j.mesh = m;
+    if (j.end) m.scale.setScalar(0.6);
+  }
+  drawLines();
+}
+function drawLines() {
+  if (boneLines) scene.remove(boneLines);
+  const arr = [];
+  for (const j of joints) { if (!j.parent) continue; const p = joints.find(x => x.key === j.parent); if (p) arr.push(...p.pos.toArray(), ...j.pos.toArray()); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  boneLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffd34d, depthTest: false, transparent: true }));
+  boneLines.renderOrder = 998; boneLines.visible = $('showSk').checked; scene.add(boneLines);
+}
+function mirrorOf(j) {
+  if (!j.side) return null;
+  const k = j.key;
+  let mk = null;
+  if (/^[lr][A-Z]/.test(k)) mk = (k[0] === 'l' ? 'r' : 'l') + k.slice(1);
+  else if (k.includes('Left')) mk = k.replace('Left', 'Right'); else if (k.includes('Right')) mk = k.replace('Right', 'Left');
+  return joints.find(x => x.key === mk) || null;
+}
+
+// picking
+const ray = new THREE.Raycaster(); const mouse = new THREE.Vector2(); let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || tctl.dragging) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(jointGroup.children, false)[0];
+  if (hit) selectJoint(hit.object.userData.joint);
+  else if (!tctl.axis) selectJoint(null);
+});
+function selectJoint(j) {
+  if (selected?.mesh) selected.mesh.material = selected.side > 0 ? jointMatL : selected.side < 0 ? jointMatR : jointMat;
+  selected = j;
+  if (!j) { tctl.detach(); $('sel').style.display = 'none'; refreshWeightView(); return; }
+  j.mesh.material = jointMatSel;
+  $('sel').style.display = 'block'; $('sel').textContent = j.name + (rig ? '' : ' — drag to move');
+  if (!rig) tctl.attach(j.mesh); else tctl.detach();
+  refreshWeightView();
+}
+tctl.addEventListener('objectChange', () => {
+  const j = selected; if (!j) return;
+  j.pos.copy(j.mesh.position);
+  if ($('mirror').checked && rigInfo.mirrorAxis) {
+    const m = mirrorOf(j);
+    if (m) { m.pos.copy(j.pos); const a = rigInfo.mirrorAxis; m.pos[a] = 2 * rigInfo.center - j.pos[a]; m.mesh.position.copy(m.pos); }
+  }
+  drawLines();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') selectJoint(null); });
+
+/* ---------------- skinning ---------------- */
+$('bind').onclick = () => bind();
+$('unbind').onclick = () => { unbind(); log('Unbound — joints editable again.'); };
+
+function segDist(p, a, b) {
+  const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+  const l2 = abx * abx + aby * aby + abz * abz;
+  let t = l2 > 0 ? ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / l2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const dx = p.x - (a.x + abx * t), dy = p.y - (a.y + aby * t), dz = p.z - (a.z + abz * t);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+function bind() {
+  if (!joints.length) return;
+  unbind();
+  const t0 = performance.now();
+  // bones
+  const bones = {}, order = [];
+  for (const j of joints) { const b = new THREE.Bone(); b.name = j.name; bones[j.key] = b; order.push(b); }
+  let root = null;
+  for (const j of joints) {
+    const b = bones[j.key];
+    if (j.parent && bones[j.parent]) { const p = joints.find(x => x.key === j.parent); b.position.copy(j.pos).sub(p.pos); bones[j.parent].add(b); }
+    else { b.position.copy(j.pos); root = root || b; }
+  }
+  const group = new THREE.Group(); group.name = srcName + '_rig';
+  const armature = new THREE.Group(); armature.name = 'Armature';
+  group.add(armature); armature.add(root);
+  // also any orphan roots
+  joints.forEach(j => { if (!j.parent && bones[j.key] !== root) armature.add(bones[j.key]); });
+  group.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(order);
+  // weight owners: each non-end joint, using segments to its children
+  const owners = [];
+  joints.forEach((j, i) => {
+    if (j.end) return;
+    const kids = joints.filter(c => c.parent === j.key);
+    const segs = kids.length ? kids.map(c => [j.pos, c.pos]) : [[j.pos, j.pos]];
+    owners.push({ i, j, segs });
+  });
+  const P = +$('smooth').value, K = +$('infl').value;
+  const sideCut = rigInfo.mirrorAxis ? 0.02 * H : Infinity;
+  const skinned = [];
+  const v = new THREE.Vector3();
+  for (const m of meshes) {
+    const g = m.geometry, pos = g.attributes.position, n = pos.count;
+    const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    const d = new Float32Array(owners.length);
+    for (let vi = 0; vi < n; vi++) {
+      v.fromBufferAttribute(pos, vi);
+      for (let o = 0; o < owners.length; o++) {
+        const ow = owners[o]; let best = Infinity;
+        for (const [a, b] of ow.segs) { const s = segDist(v, a, b); if (s < best) best = s; }
+        if (ow.j.side && rigInfo.mirrorAxis) {
+          const off = (v[rigInfo.mirrorAxis] - rigInfo.center) * (rigInfo.type === 'quadruped' ? Math.sign(ow.j.pos[rigInfo.mirrorAxis] - rigInfo.center) : ow.j.side);
+          if (off < -sideCut) best *= 4;
+        }
+        d[o] = best;
+      }
+      // pick K nearest
+      const idx = Array.from(d.keys()).sort((a, b) => d[a] - d[b]).slice(0, K);
+      const dmin = Math.max(d[idx[0]], 1e-6 * H);
+      let sum = 0; const w = idx.map(o => { const x = Math.pow(dmin / Math.max(d[o], 1e-6 * H), P); sum += x; return x; });
+      for (let k = 0; k < 4; k++) {
+        if (k < idx.length) { si[vi * 4 + k] = owners[idx[k]].i; sw[vi * 4 + k] = w[k] / sum; }
+      }
+    }
+    const geo = g.clone();
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    const sm = new THREE.SkinnedMesh(geo, m.material);
+    sm.name = m.name;
+    group.add(sm);
+    sm.bind(skeleton, new THREE.Matrix4());
+    skinned.push(sm);
+  }
+  scene.remove(work); scene.add(group);
+  rig = { group, bones, skinned, skeleton };
+  tctl.detach();
+  $('s4').classList.remove('off');
+  $('hud').textContent = `Rigged · ${order.length} bones · ${skinned.length} skinned mesh(es)`;
+  log(`Bound skin in ${Math.round(performance.now() - t0)} ms. Tick "Test animation" to check deformation.`);
+  if (selected) selectJoint(selected);
+}
+function unbind() {
+  if (!rig) return;
+  restoreMats();
+  scene.remove(rig.group); rig = null;
+  if (work) scene.add(work);
+  joints.forEach(j => j.mesh && j.mesh.position.copy(j.pos));
+  if (joints.length) drawLines();
+  $('anim').checked = false; $('wview').checked = false;
+  $('s4').classList.add('off');
+  if (selected) selectJoint(selected);
+}
+
+/* ---------------- test pose ---------------- */
+function applyPose(t) {
+  if (!rig) return;
+  const B = rig.bones, q = (k, axis, ang) => { const b = B[k]; if (b) b.quaternion.setFromAxisAngle(axis, ang); };
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  const s = Math.sin(t * 2.2), c = Math.sin(t * 3.1);
+  const kind = rigInfo.type;
+  if (kind === 'humanoid') {
+    q('spine', Y, 0.15 * s); q('head', X, 0.2 * c); q('neck', Y, 0.25 * s);
+    // arm direction-aware: rotate around forward axis toward/away from body
+    for (const sd of [1, -1]) {
+      const k = sd > 0 ? 'l' : 'r';
+      q(k + 'Arm', Z, sd * (-0.35 + 0.45 * s * sd));
+      q(k + 'ForeArm', Y, -sd * (0.5 + 0.4 * c));
+      q(k + 'UpLeg', X, 0.5 * s * sd);
+      q(k + 'Leg', X, 0.7 * Math.max(0, -s * sd));
+      q(k + 'Foot', X, -0.2 * s * sd);
+    }
+  } else if (kind === 'quadruped') {
+    const S = rigInfo.sideAxis;
+    const ph = { FrontLeft: 0, BackRight: 0, FrontRight: Math.PI, BackLeft: Math.PI };
+    for (const [nm, p] of Object.entries(ph)) {
+      const a = Math.sin(t * 3 + p);
+      q(nm + 'UpperLeg', S, 0.45 * a * Math.sign(rigInfo.fwdAxis.x + rigInfo.fwdAxis.z));
+      q(nm + 'LowerLeg', S, 0.35 * Math.max(0, -a));
+    }
+    q('Neck', S, 0.2 * c); q('Head', Y, 0.3 * s);
+    ['Tail', 'Tail1', 'Tail2'].forEach((k, i) => q(k, Y, 0.35 * Math.sin(t * 4 - i)));
+    q('Spine1', Y, 0.08 * s);
+  } else {
+    const ax = rigInfo.axisIdx === 1 ? Z : Y;
+    joints.forEach((j, i) => { if (i > 0) q(j.key, ax, 0.22 * Math.sin(t * 3 - i * 0.7)); });
+  }
+}
+// keep joint dots and bone lines on the posed skeleton
+const _w = new THREE.Vector3();
+function syncOverlay() {
+  rig.group.updateMatrixWorld(true);
+  const arr = boneLines?.geometry.attributes.position; let li = 0;
+  for (const j of joints) {
+    const b = rig.bones[j.key]; if (!b || !j.mesh) continue;
+    b.getWorldPosition(_w); j.mesh.position.copy(_w);
+  }
+  if (!arr) return;
+  for (const j of joints) {
+    if (!j.parent) continue; const p = joints.find(x => x.key === j.parent); if (!p) continue;
+    arr.setXYZ(li++, p.mesh.position.x, p.mesh.position.y, p.mesh.position.z);
+    arr.setXYZ(li++, j.mesh.position.x, j.mesh.position.y, j.mesh.position.z);
+  }
+  arr.needsUpdate = true;
+}
+function resetPose() { if (rig) Object.values(rig.bones).forEach(b => b.quaternion.identity()); }
+$('anim').onchange = () => { if (!$('anim').checked) resetPose(); };
+$('showSk').onchange = () => { if (boneLines) boneLines.visible = $('showSk').checked; jointGroup.visible = $('showSk').checked; };
+
+/* ---------------- weight view ---------------- */
+let savedMats = null;
+$('wview').onchange = refreshWeightView;
+function restoreMats() { if (savedMats && rig) rig.skinned.forEach((m, i) => { m.material = savedMats[i]; m.geometry.deleteAttribute('color'); }); savedMats = null; }
+function refreshWeightView() {
+  if (!rig) return;
+  restoreMats();
+  if (!$('wview').checked) return;
+  const bi = selected ? joints.indexOf(selected) : -1;
+  savedMats = rig.skinned.map(m => m.material);
+  const col = new THREE.Color();
+  rig.skinned.forEach(m => {
+    const g = m.geometry, n = g.attributes.position.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k);
+      col.setHSL((1 - w) * 0.66, 0.9, 0.3 + 0.25 * w); c.set([col.r, col.g, col.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    m.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+  });
+  if (bi < 0) log('Select a joint to see its weights (blue = 0, red = 1).');
+}
+
+/* ---------------- export ---------------- */
+let dlNS = null;
+(async () => { try { dlNS = window.claude?.use ? await window.claude.use('downloads') : null; } catch { dlNS = null; } })();
+
+$('export').onclick = async () => {
+  if (!rig) return;
+  const wasAnim = $('anim').checked; $('anim').checked = false;
+  restoreMats(); $('wview').checked = false;
+  resetPose();
+  const animations = [];
+  if ($('incClip').checked) {
+    const fps = 30, dur = 2 * Math.PI / 2.2 * 2, times = [], tracks = {};
+    for (let f = 0; f <= Math.round(dur * fps); f++) {
+      const t = f / fps; times.push(t); applyPose(t);
+      for (const [k, b] of Object.entries(rig.bones)) (tracks[k] ||= []).push(...b.quaternion.toArray());
+    }
+    resetPose();
+    const kf = Object.entries(tracks).map(([k, vals]) => new THREE.QuaternionKeyframeTrack(rig.bones[k].name + '.quaternion', times, vals));
+    animations.push(new THREE.AnimationClip('TestMotion', -1, kf));
+  }
+  log('Exporting …');
+  new GLTFExporter().parse(rig.group, async (glb) => {
+    const fname = srcName + '_rigged';
+    const zipped = zipSync({ [fname + '.glb']: new Uint8Array(glb) }, { level: 6 });
+    const blob = new Blob([zipped], { type: 'application/zip' });
+    try {
+      if (dlNS) { await dlNS.save({ filename: fname + '.zip', data: blob }); log('Saved ' + fname + '.zip'); }
+      else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname + '.zip'; a.click();
+        log('Download started: ' + fname + '.zip');
+      }
+    } catch (e) { log('Save not completed: ' + (e.code || e.message)); }
+    $('anim').checked = wasAnim;
+  }, err => log('Export error: ' + err), { binary: true, animations });
+};
+
+/* ---------------- demo characters ---------------- */
+function part(geo, pos, rot) { const g = geo.toNonIndexed ? geo : geo; if (rot) g.rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]); g.translate(...pos); return g; }
+function demoHumanoid() {
+  const C = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
+  const parts = [
+    part(C(0.15, 0.42), [0, 1.17, 0]),
+    part(new THREE.SphereGeometry(0.12, 18, 12), [0, 1.66, 0.01]),
+    part(C(0.05, 0.08), [0, 1.5, 0]),
+    part(C(0.05, 0.58), [0.48, 1.42, 0], [0, 0, Math.PI / 2]),
+    part(C(0.05, 0.58), [-0.48, 1.42, 0], [0, 0, Math.PI / 2]),
+    part(C(0.07, 0.72), [0.1, 0.48, 0]),
+    part(C(0.07, 0.72), [-0.1, 0.48, 0]),
+    part(new THREE.BoxGeometry(0.11, 0.07, 0.24, 2, 2, 4), [0.1, 0.035, 0.05]),
+    part(new THREE.BoxGeometry(0.11, 0.07, 0.24, 2, 2, 4), [-0.1, 0.035, 0.05]),
+  ];
+  const g = mergeGeometries(parts.map(p => p.index ? p : p), false);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8fa3bf, roughness: 0.6 }));
+  m.name = 'Body'; const s = new THREE.Group(); s.add(m); return s;
+}
+function demoQuadruped() {
+  const C = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
+  const parts = [
+    part(C(0.16, 0.55), [0, 0.58, 0], [Math.PI / 2, 0, 0]),
+    part(C(0.05, 0.42), [0.1, 0.25, 0.3]), part(C(0.05, 0.42), [-0.1, 0.25, 0.3]),
+    part(C(0.05, 0.42), [0.1, 0.25, -0.3]), part(C(0.05, 0.42), [-0.1, 0.25, -0.3]),
+    part(C(0.07, 0.18), [0, 0.76, 0.46], [-0.7, 0, 0]),
+    part(new THREE.SphereGeometry(0.12, 16, 12), [0, 0.9, 0.58]),
+    part(new THREE.BoxGeometry(0.1, 0.08, 0.14, 2, 2, 3), [0, 0.86, 0.7]),
+    part(C(0.03, 0.38), [0, 0.7, -0.56], [-1.0, 0, 0]),
+  ];
+  const g = mergeGeometries(parts, false);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xc49a6c, roughness: 0.7 }));
+  m.name = 'Body'; const s = new THREE.Group(); s.add(m); return s;
+}
+
+/* ---------------- loop ---------------- */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  if (rig && $('anim').checked) applyPose(t);
+  if (rig) syncOverlay();
+  orbit.update(); renderer.render(scene, camera);
+});
+resize();
+window.__autorig = { setSource, demoHumanoid, demoQuadruped, get joints() { return joints; }, bind, get rig() { return rig; }, detectType: () => detectType(), countBlobs, get box(){return box}, get H(){return H} };
+</script>
+</body>
+</html>
