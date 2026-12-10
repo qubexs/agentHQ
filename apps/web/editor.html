@@ -328,8 +328,10 @@
       showToast('All configurations saved & synchronized with AgentHQ Studio!');
     }
 
-    document.getElementById('btnSaveAll').addEventListener('click', handleSaveAll);
-    document.getElementById('btnSaveAllSidebar').addEventListener('click', handleSaveAll);
+    const btnSaveAll = document.getElementById('btnSaveAll');
+    if (btnSaveAll) btnSaveAll.addEventListener('click', handleSaveAll);
+    const btnSaveAllSidebar = document.getElementById('btnSaveAllSidebar');
+    if (btnSaveAllSidebar) btnSaveAllSidebar.addEventListener('click', handleSaveAll);
 
     renderCatalog();
     renderSelectedEditor();
