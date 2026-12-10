@@ -197,6 +197,7 @@
     ];
 
     let currentCatalog = JSON.parse(JSON.stringify(OBJECT_CATALOG));
+    let selectedType = currentCatalog[0].type;
     try {
       const saved = localStorage.getItem('agenthq_standalone_editor_catalog');
       if (saved) {
