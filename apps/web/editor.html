@@ -67,9 +67,9 @@
     </div>
   </header>
 
-  <main style="max-width: 1400px; width: 100%; margin: 20px auto; padding: 0 20px; flex: 1; display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start;">
+  <main style="max-width: 1400px; width: 100%; margin: 20px auto; padding: 0 20px; flex: 1; display: flex; gap: 24px; align-items: start;">
     <!-- LEFT SIDEBAR MENU -->
-    <div class="panel" style="gap: 8px; padding: 14px; position: sticky; top: 20px;">
+    <div class="panel" style="gap: 8px; padding: 14px; position: sticky; top: 20px; width: 260px; flex-shrink: 0;">
       <div class="panel-title" style="margin-bottom: 6px; font-size: 11px;">NAVIGATION</div>
       <button class="btn btn-primary" id="tabCatalog" onclick="switchTab('catalog')" style="justify-content: flex-start; width: 100%; text-align: left; padding: 10px 12px;">📦 Object Catalog &amp; Parameters</button>
       <button class="btn" id="tabAi" onclick="switchTab('ai')" style="justify-content: flex-start; width: 100%; text-align: left; padding: 10px 12px;">🧠 AI Image → 3D GLB</button>
@@ -81,7 +81,7 @@
     </div>
 
     <!-- RIGHT CONTENT AREA -->
-    <div style="display: flex; flex-direction: column; width: 100%; min-width: 0;">
+    <div style="display: flex; flex-direction: column; flex: 1; min-width: 0;">
     <!-- TAB 1: CATALOG & PARAMETERS -->
     <div id="sectionCatalog" style="display:grid;grid-template-columns:1fr 320px;gap:20px;">
       <div class="panel">
